@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+    background-color: #f5f6f2;
+    color: #18181b;
+    margin: 0;
+  }
+}
+
+.font-retro-mono {
+  font-family: 'Courier New', Courier, monospace;
+}
+
+.dark-telemetry-grid {
+  background-color: #141414;
+  background-image:
+    linear-gradient(to right, #222222 1px, transparent 1px),
+    linear-gradient(to bottom, #222222 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+@keyframes micro-shake {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-3px, 2px) rotate(-0.5deg); }
+  40% { transform: translate(3px, -2px) rotate(0.5deg); }
+  60% { transform: translate(-2px, -1px) rotate(-0.25deg); }
+  80% { transform: translate(2px, 2px) rotate(0.25deg); }
+}
+
+.animate-micro-shake {
+  animation: micro-shake 0.28s ease-in-out;
+}
+
+@keyframes meltdown-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-4px, 3px); }
+  50% { transform: translate(4px, -3px); }
+  75% { transform: translate(-3px, -2px); }
+}
+
+.animate-meltdown-shake {
+  animation: meltdown-shake 0.14s infinite;
+}
