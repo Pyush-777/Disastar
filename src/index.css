@@ -230,6 +230,22 @@
   animation: float-diagonal 7s ease-in-out infinite;
 }
 
+@keyframes float-phrase-gentle {
+  0%, 100% {
+    transform: translate(0px, 0px) rotate(-2deg);
+  }
+  33% {
+    transform: translate(12px, -6px) rotate(2deg);
+  }
+  66% {
+    transform: translate(-10px, 5px) rotate(-1.5deg);
+  }
+}
+
+.animate-float-phrase {
+  animation: float-phrase-gentle 4.5s ease-in-out infinite;
+}
+
 .animate-badge-wiggle {
   animation: badge-wiggle 1.4s ease-in-out infinite;
 }

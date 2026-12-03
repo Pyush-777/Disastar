@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import SupervisorBar from './components/SupervisorBar';
+import Footer from './components/Footer';
 import Step1IdentityCaptcha from './components/steps/Step1IdentityCaptcha';
 import Step2OrbitalDob from './components/steps/Step2OrbitalDob';
 import Step3RotaryPhone from './components/steps/Step3RotaryPhone';
@@ -14,6 +15,13 @@ const STEP_PILLS = [
   { num: 4, label: 'STEP 4: BALLISTIC OTP', border: 'border-fuchsia-400 text-fuchsia-300', activeBg: 'bg-fuchsia-400 text-black shadow-[0_0_16px_#FF00E5]' },
   { num: 5, label: 'STEP 5: ELASTIC RATING', border: 'border-amber-300 text-amber-300', activeBg: 'bg-amber-300 text-black shadow-[0_0_16px_#FFEE00]' },
 ];
+
+const STEP_ENTRY_SARCASM = {
+  2: 'Oh, you survived Step 1? Now drag an entire planet around the Sun just to tell us your birthday.',
+  3: 'Modern phones were too convenient. Enjoy 1958 rotary finger torture.',
+  4: 'Yes, your 2FA code is fired out of a literal mortar. Try not to embarrass yourself.',
+  5: 'Final boss: rate us 5 / 5. Warning: moving your mouse right resets it to 0. Totally fair.',
+};
 
 export default function App() {
   const [step, setStep] = useState(1);
@@ -51,11 +59,25 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [portalFinished]);
 
+  const advanceToStep = (nextStep) => {
+    setStep(nextStep);
+    const roast = STEP_ENTRY_SARCASM[nextStep];
+    if (roast) {
+      triggerHamsterInsult(`Entered Step ${nextStep}`, {
+        countError: false,
+        silent: true,
+        customText: roast,
+      });
+    }
+  };
+
   const handleDoctorsNoteBypass = () => {
     if (step < 5) {
-      setStep((s) => s + 1);
+      const next = step + 1;
+      setStep(next);
       triggerHamsterInsult("Doctor's note accepted. Reluctantly skipping stage.", {
         countError: false,
+        customText: "Doctor's note accepted. The hamster still judges your coordination.",
       });
     } else {
       setPortalFinished(true);
@@ -71,59 +93,57 @@ export default function App() {
     setStep(1);
   };
 
-  const isDarkTheme = step === 4;
-
   return (
-    <div className="min-h-screen relative overflow-hidden rainbow-chaos-bg text-neutral-900">
+    <div className="min-h-screen flex flex-col relative overflow-x-clip rainbow-chaos-bg text-neutral-900">
       {/* Counter-scrolling Moiré & random brightness glare surges */}
       <div className="pointer-events-none fixed inset-0 z-0 rainbow-moire-overlay" />
       <div className="pointer-events-none fixed -top-32 -left-32 w-[75vw] h-[75vw] rounded-full z-0 glare-orb-a" />
       <div className="pointer-events-none fixed -bottom-32 -right-32 w-[75vw] h-[75vw] rounded-full z-0 glare-orb-b" />
 
-      {/* Irritating drifting background stickers that never block clicks */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0 select-none opacity-45">
+      {/* Visible drifting sarcastic stickers (pointer-events-none so clicks never block) */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-20 select-none opacity-95">
         <div
-          className="absolute top-28 left-4 px-3 py-1 rounded-full bg-yellow-300 border-2 border-black font-comic-chaos text-xs font-black text-fuchsia-700 animate-float-chaos"
+          className="hidden md:block absolute top-36 left-4 px-3 py-1 rounded-full bg-yellow-300 border-2 border-black font-comic-chaos text-xs font-black text-fuchsia-700 shadow-[3px_3px_0_#000] animate-float-chaos"
           style={{ animationDelay: '0s' }}
         >
           100% HOSTILE COLORS!
         </div>
         <div
-          className="absolute top-44 right-6 px-3 py-1 rounded-full bg-cyan-300 border-2 border-black font-mono text-xs font-black text-red-700 animate-float-chaos"
+          className="hidden md:block absolute top-48 right-6 px-3 py-1 rounded-full bg-cyan-300 border-2 border-black font-mono text-xs font-black text-red-700 shadow-[3px_3px_0_#000] animate-float-chaos"
           style={{ animationDelay: '-2.2s' }}
         >
           YOUR EYES ARE WELCOME 🌈
         </div>
         <div
-          className="absolute bottom-20 left-8 px-3 py-1 rounded-md bg-lime-300 border-2 border-black font-comic-chaos text-xs font-black text-indigo-900 animate-float-chaos"
+          className="hidden md:block absolute bottom-24 left-8 px-3 py-1 rounded-md bg-lime-300 border-2 border-black font-comic-chaos text-xs font-black text-indigo-900 shadow-[3px_3px_0_#000] animate-float-chaos"
           style={{ animationDelay: '-4.1s' }}
         >
           🐹 KEYBOARD TRUST: 0%
         </div>
         <div
-          className="absolute bottom-24 right-8 px-3 py-1 rounded-md bg-fuchsia-400 border-2 border-black font-mono text-xs font-black text-yellow-200 animate-float-chaos"
+          className="hidden md:block absolute bottom-28 right-8 px-3 py-1 rounded-md bg-fuchsia-400 border-2 border-black font-mono text-xs font-black text-yellow-200 shadow-[3px_3px_0_#000] animate-float-chaos"
           style={{ animationDelay: '-1.5s' }}
         >
           GOOD LUCK CONCENTRATING!
         </div>
       </div>
 
-      <div className="relative z-10">
-        <SupervisorBar
-          step={step}
-          totalSteps={5}
-          errors={errors}
-          activeTier={activeTier}
-          currentInsult={currentInsult}
-          muted={muted}
-          onToggleMute={toggleMute}
-          canUseDoctorsNote={canUseDoctorsNote}
-          onDoctorsNoteBypass={handleDoctorsNoteBypass}
-          isDarkTheme={isDarkTheme}
-        />
+      {/* Fixed/Sticky Top Navbar */}
+      <SupervisorBar
+        step={step}
+        totalSteps={5}
+        errors={errors}
+        activeTier={activeTier}
+        currentInsult={currentInsult}
+        muted={muted}
+        onToggleMute={toggleMute}
+        canUseDoctorsNote={canUseDoctorsNote}
+        onDoctorsNoteBypass={handleDoctorsNoteBypass}
+      />
 
+      <div className="relative z-10 flex-1 flex flex-col">
         {/* Neon Step Pills Strip */}
-        <div className="max-w-4xl mx-auto px-4 pt-4">
+        <div className="max-w-4xl w-full mx-auto px-4 pt-4">
           <div className="flex flex-wrap items-center justify-center gap-2 bg-neutral-950/95 border-2 border-yellow-300 rounded-xl p-2.5 shadow-[4px_4px_0_#000]">
             {STEP_PILLS.map((pill) => {
               const isActive = step === pill.num;
@@ -146,13 +166,13 @@ export default function App() {
           </div>
         </div>
 
-        <main className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+        <main className="max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 flex-1">
           {step === 1 && (
             <Step1IdentityCaptcha
               triggerInsult={triggerHamsterInsult}
               onComplete={({ name, email }) => {
                 setApplicantData((prev) => ({ ...prev, name, email: email || '' }));
-                setStep(2);
+                advanceToStep(2);
               }}
             />
           )}
@@ -162,7 +182,7 @@ export default function App() {
               triggerInsult={triggerHamsterInsult}
               onComplete={({ dob, stats }) => {
                 setApplicantData((prev) => ({ ...prev, dob, stats }));
-                setStep(3);
+                advanceToStep(3);
               }}
             />
           )}
@@ -172,7 +192,7 @@ export default function App() {
               triggerInsult={triggerHamsterInsult}
               onComplete={({ phone }) => {
                 setApplicantData((prev) => ({ ...prev, phone }));
-                setStep(4);
+                advanceToStep(4);
               }}
             />
           )}
@@ -184,7 +204,7 @@ export default function App() {
               triggerInsult={triggerHamsterInsult}
               onComplete={({ otp }) => {
                 setApplicantData((prev) => ({ ...prev, otp }));
-                setStep(5);
+                advanceToStep(5);
               }}
             />
           )}
@@ -201,6 +221,12 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <Footer
+        errors={errors}
+        activeTier={activeTier}
+        triggerInsult={triggerHamsterInsult}
+      />
     </div>
   );
 }

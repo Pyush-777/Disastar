@@ -24,7 +24,7 @@ export function useHamsterSupervisor() {
     id: 0,
     level: 1,
     tierName: 'Mild Disappointment',
-    text: 'Welcome, applicant. The hamster is watching your cursor with cautious optimism.',
+    text: 'Oh look, another human who thinks they can fill out a form. Good luck surviving Step 1.',
     context: 'System Ready',
     tick: 0,
   });
@@ -59,7 +59,7 @@ export function useHamsterSupervisor() {
    */
   const triggerHamsterInsult = useCallback(
     (context = 'General Slip', options = {}) => {
-      const { forcedLineId = null, countError = true, silent = false } = options;
+      const { forcedLineId = null, countError = true, silent = false, customText = null } = options;
 
       setErrors((prevErrors) => {
         const nextErrors = countError ? prevErrors + 1 : prevErrors;
@@ -68,7 +68,9 @@ export function useHamsterSupervisor() {
         setHighestTier((prevMax) => Math.max(prevMax, tier.level));
 
         let chosen;
-        if (forcedLineId && ALL_INSULTS_BY_ID[forcedLineId]) {
+        if (customText) {
+          chosen = { id: 0, text: customText, level: tier.level, tierName: tier.name };
+        } else if (forcedLineId && ALL_INSULTS_BY_ID[forcedLineId]) {
           chosen = ALL_INSULTS_BY_ID[forcedLineId];
           lastInsultIdRef.current = chosen.id;
         } else {

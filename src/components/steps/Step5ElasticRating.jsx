@@ -1,28 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../../utils/audioEngine';
 
-/**
- * Comments displayed inside the Step 5 Survey card when the user
- * tries to increase the rating OR attempts to decrease a locked rating.
- */
-const INCREASE_COMMENTS = {
-  4: [
-    'Upgraded to 4 / 5 — Oh, look at you discovering basic generosity. One more notch.',
-    '4 / 5 locked! Almost grew a heart there, buddy. Keep dragging right.',
-  ],
-  5: [
-    'Upgraded to 5 / 5 — Finally, some damn respect. The hamster approves.',
-    '5 / 5 locked! Wise choice. Your psychological dossier just got 10% nicer.',
-  ],
-};
-
-const DECREASE_RESIST_COMMENTS = [
-  'Nice try — ratings here are strictly non-refundable. It will NOT go down.',
-  'Stop pulling left! You are bending the 3D hyperbola and hurting the rope’s feelings.',
-  'Error 403: Emotional vulnerability detected. Decreasing your rating is illegal.',
-  'Keep yanking left and this parabola might snap—still locked, though.',
-  'Gravity pulls down, your cursor pulls left, yet the rating stubbornly refuses to drop.',
+const RESET_ZERO_ROASTS = [
+  'Reverse polarity! Dragging RIGHT resets your rating straight to 0 / 5. Drag LEFT to go up, genius.',
+  'Wrong way! Our slider speaks backwards: moving right slams it back to 0 / 5.',
+  'Back to 0 / 5! Pro tip: move your mouse LEFT if you actually want 5 / 5.',
+  'Nice right-drag. Enjoy 0 / 5 again. Try dragging the OTHER direction.',
 ];
+
+const UP_MILESTONE_ROASTS = {
+  1: '1 / 5 — Barely conscious, yet you figured out reverse mouse. Keep dragging LEFT.',
+  2: '2 / 5 — Look at that brain cell firing! Drag further LEFT.',
+  3: '3 / 5 — Mediocrity achieved. Still not good enough for the hamster.',
+  4: '4 / 5 — So close! Do NOT move your mouse right or it snaps back to 0.',
+  5: '5 / 5 — Miraculous. Now check the box and hit Submit without slipping.',
+};
 
 export default function Step5ElasticRating({
   applicantData,
@@ -32,45 +24,40 @@ export default function Step5ElasticRating({
   onResetPortal,
   triggerInsult,
 }) {
-  const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const checkboxRowRef = useRef(null);
   const submitBtnRef = useRef(null);
 
-  // Initial fixed rating starts at 3/5 and can only ratchet UP (3 -> 4 -> 5), never down.
-  const [rating, setRating] = useState(3);
+  // Starts at 0 / 5 (scale 0..5)
+  const [rating, setRating] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   const [submittedRating, setSubmittedRating] = useState(null);
   const [showDossier, setShowDossier] = useState(false);
   const [submitOffset, setSubmitOffset] = useState({ x: 0, y: 0, rot: 0 });
   const [checkOffset, setCheckOffset] = useState({ x: 0, y: 0, rot: 0 });
+  const [resetFlash, setResetFlash] = useState(false);
+  const [userNote, setUserNote] = useState('');
 
-  // Live survey feedback comment & vulnerability state when user tries to lower rating
   const [ratingComment, setRatingComment] = useState({
     tone: 'neutral', // 'neutral' | 'increase' | 'resist'
-    text: 'Drag right to increase your rating. Warning: once raised, ratings cannot be decreased.',
+    text: 'Rate your suffering from 0 to 5. (Hint: our slider hates normal mouse direction.)',
   });
-  const [isResistingDecrease, setIsResistingDecrease] = useState(false);
-  const [userNote, setUserNote] = useState('');
 
   const physicsRef = useRef({
     dragging: false,
-    // Anchor positions inside 460x240 canvas
-    leftX: 30,
-    rightX: 430,
+    leftX: 36,
+    rightX: 424,
     anchorY: 44,
-    // Current visual orb coordinates (can stretch left/down under cursor tension)
-    knobX: 230, // starts at 3/5
+    knobX: 36, // starts at 0 / 5
     knobY: 44,
     vx: 0,
     vy: 0,
-    // Non-decreasing ratchet floor: rating & X floor never drop once set
-    lockedRating: 3,
-    lockedX: 230,
-    // Resistance / vulnerability metrics when user tries to drag left of lockedX
-    resistStrength: 0, // 0..1
-    lastResistInsultAt: 0,
-    resistCommentIdx: 0,
+    lastClientX: 0,
+    lastClientY: 0,
+    lastRating: 0,
+    resistStrength: 0,
+    lastRoastAt: 0,
+    roastIdx: 0,
     checkOffset: { x: 0, y: 0, rot: 0 },
     submitOffset: { x: 0, y: 0, rot: 0 },
   });
@@ -80,16 +67,11 @@ export default function Step5ElasticRating({
     confirmedRef.current = confirmed;
   }, [confirmed]);
 
-  // Helper: map integer rating 1..5 <-> horizontal canvas coordinate
-  const xForRating = (r) => {
-    const p = physicsRef.current;
-    return p.leftX + ((r - 1) / 4) * (p.rightX - p.leftX);
-  };
-
+  // Map integer rating 0..5 <-> horizontal canvas coordinate
   const ratingForX = (x) => {
     const p = physicsRef.current;
     const ratio = (x - p.leftX) / (p.rightX - p.leftX);
-    return Math.max(1, Math.min(5, Math.round(ratio * 4) + 1));
+    return Math.max(0, Math.min(5, Math.round(ratio * 5)));
   };
 
   useEffect(() => {
@@ -104,27 +86,16 @@ export default function Step5ElasticRating({
       const timeSec = now * 0.001;
 
       if (!p.dragging) {
-        // Horizontal ratchet spring: ALWAYS snaps back to at least lockedX (never stays left of it)
-        if (p.knobX < p.lockedX) {
-          p.vx += (p.lockedX - p.knobX) * 0.22;
-        }
         p.vx *= 0.78;
         p.knobX = Math.max(p.leftX, Math.min(p.rightX, p.knobX + p.vx));
-
-        // Decay vulnerability tension when released
-        p.resistStrength *= 0.85;
-        if (p.resistStrength < 0.03) {
-          p.resistStrength = 0;
-          setIsResistingDecrease(false);
-        }
+        p.resistStrength *= 0.86;
 
         if (!isElastic) {
-          // Rigid track restores vertical position to anchorY
           p.vy += (p.anchorY - p.knobY) * 0.28;
           p.vy *= 0.72;
           p.knobY += p.vy;
 
-          // Relax pushed DOM elements back toward rest
+          // Relax pushed elements cleanly back to rest
           p.checkOffset.x *= 0.85;
           p.checkOffset.y *= 0.85;
           p.checkOffset.rot *= 0.85;
@@ -134,16 +105,16 @@ export default function Step5ElasticRating({
           setCheckOffset({ ...p.checkOffset });
           setSubmitOffset({ ...p.submitOffset });
         } else {
-          // Elastic spring + pure vertical gravity droop (never pulls knobX leftward!)
-          const restY = p.anchorY + 56;
-          p.vy += (restY - p.knobY) * 0.065 + 0.36;
-          p.vy *= 0.88;
-          p.knobY = Math.max(p.anchorY - 12, Math.min(218, p.knobY + p.vy));
+          // Elastic cable sags downward under gravity
+          const restY = p.anchorY + 52;
+          p.vy += (restY - p.knobY) * 0.07 + 0.32;
+          p.vy *= 0.86;
+          p.knobY = Math.max(p.anchorY - 10, Math.min(148, p.knobY + p.vy));
         }
       }
 
-      // Physical collision with confirmation checkbox row & submit button inside card
-      if (isElastic || p.resistStrength > 0.1) {
+      // Gently nudge checkbox row & submit button when elastic orb droops low
+      if (isElastic) {
         const canvasRect = canvas.getBoundingClientRect();
         const knobScreenX = canvasRect.left + (p.knobX / canvas.width) * canvasRect.width;
         const knobScreenY = canvasRect.top + (p.knobY / canvas.height) * canvasRect.height;
@@ -158,14 +129,16 @@ export default function Step5ElasticRating({
           const dy = closestY - knobScreenY;
           const dist = Math.hypot(dx, dy);
 
-          if (dist < knobRadius + 8) {
-            const push = (knobRadius + 10 - dist) * 0.42;
+          if (dist < knobRadius + 10) {
+            const push = (knobRadius + 12 - dist) * 0.35;
             const nx = dist > 0.1 ? dx / dist : (Math.random() - 0.5);
             const ny = dist > 0.1 ? dy / dist : 1;
-            // Clamp offsets so elements stay visibly inside the white card
-            offsetObj.x = Math.max(-75, Math.min(75, offsetObj.x + nx * push));
-            offsetObj.y = Math.max(-28, Math.min(48, offsetObj.y + ny * push));
-            offsetObj.rot = Math.max(-18, Math.min(18, (knobScreenX - (rect.left + rect.width / 2)) * -0.07));
+            offsetObj.x = Math.max(-44, Math.min(44, offsetObj.x + nx * push));
+            offsetObj.y = Math.max(-6, Math.min(22, offsetObj.y + ny * push));
+            offsetObj.rot = Math.max(
+              -8,
+              Math.min(8, (knobScreenX - (rect.left + rect.width / 2)) * -0.05)
+            );
             setOffsetFn({ ...offsetObj });
           }
         };
@@ -174,86 +147,82 @@ export default function Step5ElasticRating({
         collideElement(submitBtnRef.current, p.submitOffset, setSubmitOffset);
       }
 
-      // Compute orb display position (adds nervous tremble when resisting decrease!)
-      const trembleAmp = p.resistStrength * 4.5;
+      const trembleAmp = p.resistStrength * 4;
       const orbDrawX = p.knobX + (trembleAmp > 0.1 ? Math.sin(timeSec * 52) * trembleAmp : 0);
       const orbDrawY = p.knobY + (trembleAmp > 0.1 ? Math.cos(timeSec * 47) * trembleAmp : 0);
 
-      // Draw 3D parabolic / hyperbolic elastic curve passing directly through (orbDrawX, orbDrawY)
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Draw subtle locked-rating notch marker on the track so the floor is visible
-      const lockMarkerX = p.lockedX;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(29, 161, 242, 0.25)';
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.moveTo(lockMarkerX, p.anchorY - 12);
-      ctx.lineTo(lockMarkerX, p.anchorY + 14);
-      ctx.stroke();
-      ctx.restore();
+      // Draw 0..5 scale ticks cleanly above the track
+      ctx.font = 'bold 11px ui-monospace, SFMono-Regular, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let t = 0; t <= 5; t++) {
+        const tx = p.leftX + (t / 5) * (p.rightX - p.leftX);
+        ctx.fillStyle = t === p.lastRating ? '#1DA1F2' : '#64748B';
+        ctx.fillText(String(t), tx, 16);
 
-      // Anchor pins with subtle 3D rim
+        ctx.beginPath();
+        ctx.moveTo(tx, p.anchorY - 7);
+        ctx.lineTo(tx, p.anchorY + 7);
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Anchor pins
       [p.leftX, p.rightX].forEach((ax) => {
         ctx.beginPath();
         ctx.arc(ax, p.anchorY, 5, 0, Math.PI * 2);
-        ctx.fillStyle = '#9CA3AF';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(ax - 1, p.anchorY - 1, 2, 0, Math.PI * 2);
-        ctx.fillStyle = '#E5E7EB';
+        ctx.fillStyle = '#94A3B8';
         ctx.fill();
       });
 
-      // Sample 48 points along a continuous piecewise parabolic/hyperbolic curve passing through (orbDrawX, orbDrawY)
+      // Elastic parabolic curve passing through (orbDrawX, orbDrawY)
       const totalSpan = p.rightX - p.leftX;
-      const uOrb = Math.max(0.05, Math.min(0.95, (orbDrawX - p.leftX) / totalSpan));
-      const samples = 52;
+      const uOrb = Math.max(0.02, Math.min(0.98, (orbDrawX - p.leftX) / totalSpan));
+      const samples = 48;
       const curvePts = [];
-      const waveAmp = p.resistStrength * 7.5; // hyperbolic stress ripple when pulling left
+      const waveAmp = p.resistStrength * 6;
 
       for (let i = 0; i <= samples; i++) {
         const u = i / samples;
         let x;
         let yBase;
         if (u <= uOrb) {
-          const s = u / uOrb; // 0 -> 1
+          const s = u / uOrb;
           x = p.leftX + s * (orbDrawX - p.leftX);
-          // Smooth concave parabola peaking at orb (dy/ds = 0 at s=1)
           const parabola = 2 * s - s * s;
           yBase = p.anchorY + (orbDrawY - p.anchorY) * parabola;
         } else {
-          const s = (u - uOrb) / (1 - uOrb); // 0 -> 1
+          const s = (u - uOrb) / (1 - uOrb);
           x = orbDrawX + s * (p.rightX - orbDrawX);
-          // Smooth symmetric parabola rising from orb (dy/ds = 0 at s=0)
           const parabola = 1 - s * s;
           yBase = p.anchorY + (orbDrawY - p.anchorY) * parabola;
         }
-
-        // Hyperbolic/3D sag ripple during vulnerable decrease resistance
         const ripple = waveAmp * Math.sin(u * Math.PI * 5 + timeSec * 22) * Math.sin(u * Math.PI);
         curvePts.push({ x, y: yBase + ripple });
       }
 
-      const drawCurvePath = (yOffset = 0) => {
+      const drawCurvePath = (yOff = 0) => {
         ctx.beginPath();
         curvePts.forEach((pt, idx) => {
-          if (idx === 0) ctx.moveTo(pt.x, pt.y + yOffset);
-          else ctx.lineTo(pt.x, pt.y + yOffset);
+          if (idx === 0) ctx.moveTo(pt.x, pt.y + yOff);
+          else ctx.lineTo(pt.x, pt.y + yOff);
         });
       };
 
-      // Pass 1: 3D depth drop-shadow beneath the cable
-      drawCurvePath(4);
-      ctx.strokeStyle = p.resistStrength > 0.2 ? 'rgba(239, 68, 68, 0.22)' : 'rgba(29, 161, 242, 0.18)';
+      // Shadow
+      drawCurvePath(3);
+      ctx.strokeStyle = p.resistStrength > 0.2 ? 'rgba(239,68,68,0.22)' : 'rgba(29,161,242,0.18)';
       ctx.lineWidth = 7;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.stroke();
 
-      // Pass 2: Main cable body (shifts blue -> amber -> red when resisting rating decrease)
+      // Main track / cable
       const cableGrad = ctx.createLinearGradient(p.leftX, 0, p.rightX, 0);
-      if (p.resistStrength > 0.35) {
+      if (p.resistStrength > 0.3) {
         cableGrad.addColorStop(0, '#EF4444');
         cableGrad.addColorStop(uOrb, '#F97316');
         cableGrad.addColorStop(1, '#3B82F6');
@@ -273,17 +242,11 @@ export default function Step5ElasticRating({
       ctx.lineWidth = 4.5;
       ctx.stroke();
 
-      // Pass 3: 3D specular highlight along top edge of cable
-      drawCurvePath(-1.2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      // 3D Shaded Circular Orb (#1DA1F2, shifts orange-red when defending locked rating)
+      // Orb
       ctx.save();
-      ctx.shadowColor = p.resistStrength > 0.35 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(29, 161, 242, 0.35)';
+      ctx.shadowColor = p.resistStrength > 0.3 ? 'rgba(239,68,68,0.45)' : 'rgba(29,161,242,0.35)';
       ctx.shadowBlur = 10;
-      ctx.shadowOffsetY = 4;
+      ctx.shadowOffsetY = 3;
 
       const orbGrad = ctx.createRadialGradient(
         orbDrawX - 4,
@@ -293,7 +256,7 @@ export default function Step5ElasticRating({
         orbDrawY,
         14
       );
-      if (p.resistStrength > 0.35) {
+      if (p.resistStrength > 0.3) {
         orbGrad.addColorStop(0, '#FCA5A5');
         orbGrad.addColorStop(0.55, '#EF4444');
         orbGrad.addColorStop(1, '#991B1B');
@@ -312,15 +275,6 @@ export default function Step5ElasticRating({
       ctx.stroke();
       ctx.restore();
 
-      // Subtle lock glyph inside orb when resisting reduction
-      if (p.resistStrength > 0.25) {
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = 'bold 10px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🔒', orbDrawX, orbDrawY + 0.5);
-      }
-
       rafId = requestAnimationFrame(handlePhysicsAndDraw);
     };
 
@@ -334,85 +288,46 @@ export default function Step5ElasticRating({
     return {
       x: ((e.clientX - rect.left) / rect.width) * canvas.width,
       y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+      scaleX: canvas.width / rect.width,
+      scaleY: canvas.height / rect.height,
     };
   };
 
-  /**
-   * Handles both upward rating increases (ratcheting lockedRating up + adding praise/sarcasm comments)
-   * and downward decrease attempts (blocking rating drop while bending the 3D curve & triggering vulnerable resistance).
-   */
-  const applyCursorInteraction = (pt) => {
+  const triggerZeroReset = (reasonText) => {
     const p = physicsRef.current;
-    const clampedX = Math.max(p.leftX, Math.min(p.rightX, pt.x));
-    const candidateRating = ratingForX(clampedX);
+    p.knobX = p.leftX;
+    p.lastRating = 0;
+    p.resistStrength = 1;
+    setRating(0);
+    setResetFlash(true);
+    setTimeout(() => setResetFlash(false), 380);
 
-    if (candidateRating > p.lockedRating) {
-      // INCREASE: Allow rating to move up and ratchet the lock floor forward
-      p.lockedRating = candidateRating;
-      p.lockedX = xForRating(candidateRating);
-      p.knobX = clampedX;
-      p.resistStrength = 0;
-      setIsResistingDecrease(false);
-      setRating(candidateRating);
-
-      const pool = INCREASE_COMMENTS[candidateRating];
-      if (pool) {
-        const msg = pool[Math.floor(Math.random() * pool.length)];
-        setRatingComment({ tone: 'increase', text: msg });
-      }
-      audioEngine.playMortarSpark(true);
-    } else if (clampedX < p.lockedX - 8) {
-      // DECREASE ATTEMPTED: Refuse to lower rating!
-      // Bend the 3D parabola/hyperbola with elastic pull-back + trigger vulnerable tension feedback.
-      const pullDelta = p.lockedX - clampedX;
-      const pullRatio = Math.min(1, pullDelta / Math.max(40, p.lockedX - p.leftX));
-
-      // Allow partial elastic stretch leftward + force downward hyperbolic curve droop
-      p.knobX = Math.max(p.leftX, p.lockedX - pullDelta * 0.42);
-      const forcedHyperbolicDrop = p.anchorY + 38 + pullRatio * 95;
-      p.knobY = Math.min(216, Math.max(pt.y, forcedHyperbolicDrop));
-      p.resistStrength = Math.max(0.25, pullRatio);
-      setIsResistingDecrease(true);
-
-      // Strictly keep rating locked at lockedRating (NEVER decrease)
-      setRating(p.lockedRating);
-
-      const now = Date.now();
-      if (now - p.lastResistInsultAt > 1700) {
-        p.lastResistInsultAt = now;
-        const idx = p.resistCommentIdx % DECREASE_RESIST_COMMENTS.length;
-        p.resistCommentIdx += 1;
-        setRatingComment({
-          tone: 'resist',
-          text: DECREASE_RESIST_COMMENTS[idx],
-        });
-        triggerInsult(`Tried to decrease locked rating (${p.lockedRating}/5)`, {
-          countError: false,
-        });
-      }
-      return;
-    } else {
-      // Moving slightly within current locked rating zone
-      p.knobX = Math.max(p.lockedX - 6, clampedX);
-      p.resistStrength = 0;
-      setIsResistingDecrease(false);
-    }
-
-    // Vertical displacement: elastic droop when confirmed, subtle 3D flex even before confirm
-    if (confirmedRef.current) {
-      p.knobY = Math.max(p.anchorY - 12, Math.min(218, pt.y));
-    } else {
-      p.knobY = p.anchorY + Math.max(-8, Math.min(34, (pt.y - p.anchorY) * 0.35));
+    const now = Date.now();
+    if (now - p.lastRoastAt > 900) {
+      p.lastRoastAt = now;
+      const msg = reasonText || RESET_ZERO_ROASTS[p.roastIdx % RESET_ZERO_ROASTS.length];
+      p.roastIdx += 1;
+      setRatingComment({ tone: 'resist', text: msg });
+      triggerInsult('Reverse mouse reset rating to 0', { countError: true });
     }
   };
 
   const handlePointerDown = (e) => {
     const p = physicsRef.current;
     const pt = toCanvasPoint(e);
-    if (Math.hypot(pt.x - p.knobX, pt.y - p.knobY) <= 32 || Math.abs(pt.y - p.anchorY) <= 24) {
+
+    // Grab the orb directly
+    if (Math.hypot(pt.x - p.knobX, pt.y - p.knobY) <= 32) {
       p.dragging = true;
+      p.lastClientX = e.clientX;
+      p.lastClientY = e.clientY;
       canvasRef.current.setPointerCapture(e.pointerId);
-      applyCursorInteraction(pt);
+      return;
+    }
+
+    // Clicking elsewhere on track resets to 0 (no teleporting!)
+    if (Math.abs(pt.y - p.anchorY) <= 28) {
+      triggerZeroReset('No teleporting! Grab the orb and drag it. (Hint: forward is backward.)');
     }
   };
 
@@ -420,7 +335,46 @@ export default function Step5ElasticRating({
     const p = physicsRef.current;
     if (!p.dragging) return;
     const pt = toCanvasPoint(e);
-    applyCursorInteraction(pt);
+
+    const dxScreen = e.clientX - p.lastClientX;
+    const dyScreen = e.clientY - p.lastClientY;
+    p.lastClientX = e.clientX;
+    p.lastClientY = e.clientY;
+
+    const dxCanvas = dxScreen * pt.scaleX;
+    const dyCanvas = dyScreen * pt.scaleY;
+
+    // REVERSE MOUSE DIRECTION:
+    // Moving mouse RIGHT (dxCanvas > 0) resets rating to 0 / 5!
+    // Moving mouse LEFT (dxCanvas < 0) slides the orb RIGHT toward 5 / 5!
+    if (dxCanvas > 4) {
+      triggerZeroReset();
+    } else if (dxCanvas < 0) {
+      p.knobX = Math.max(p.leftX, Math.min(p.rightX, p.knobX - dxCanvas));
+      p.resistStrength = Math.max(0, p.resistStrength - 0.15);
+
+      const nextRating = ratingForX(p.knobX);
+      if (nextRating !== p.lastRating) {
+        p.lastRating = nextRating;
+        setRating(nextRating);
+        if (UP_MILESTONE_ROASTS[nextRating]) {
+          setRatingComment({
+            tone: nextRating === 5 ? 'increase' : 'neutral',
+            text: UP_MILESTONE_ROASTS[nextRating],
+          });
+        }
+        if (nextRating > 0) {
+          audioEngine.playMortarSpark(true);
+        }
+      }
+    }
+
+    // Vertical elastic stretch when confirmed
+    if (confirmedRef.current) {
+      p.knobY = Math.max(p.anchorY - 10, Math.min(150, p.knobY + dyCanvas));
+    } else {
+      p.knobY = p.anchorY;
+    }
   };
 
   const handlePointerUp = (e) => {
@@ -448,11 +402,10 @@ export default function Step5ElasticRating({
       });
       setRatingComment({
         tone: 'resist',
-        text: `Nice try submitting ${rating} / 5. Drag that orb right to 5 / 5 — it's non-negotiable.`,
+        text: `Submit ${rating} / 5? Denied. Drag your mouse LEFT to reach 5 / 5.`,
       });
-      // Dodge sideways inside card bounds
-      const dodgeX = submitOffset.x > 0 ? -70 : 70;
-      const next = { x: dodgeX, y: (Math.random() - 0.5) * 20, rot: (Math.random() - 0.5) * 14 };
+      const dodgeX = submitOffset.x > 0 ? -56 : 56;
+      const next = { x: dodgeX, y: (Math.random() - 0.5) * 14, rot: (Math.random() - 0.5) * 10 };
       physicsRef.current.submitOffset = next;
       setSubmitOffset(next);
       return;
@@ -462,22 +415,25 @@ export default function Step5ElasticRating({
     setShowDossier(true);
     setRatingComment({
       tone: 'increase',
-      text: '5 / 5 officially recorded. Totally voluntary and unbiased!',
+      text: '5 / 5 officially recorded! Totally voluntary and unbiased.',
     });
     audioEngine.playMortarSpark(true);
   };
 
   const handleTryAgain = () => {
-    // Even on "try again", keep the non-decreasing floor or reset confirmation cleanly
     setSubmittedRating(null);
     setConfirmed(false);
+    setRating(0);
+    physicsRef.current.knobX = physicsRef.current.leftX;
+    physicsRef.current.knobY = physicsRef.current.anchorY;
+    physicsRef.current.lastRating = 0;
     setCheckOffset({ x: 0, y: 0, rot: 0 });
     setSubmitOffset({ x: 0, y: 0, rot: 0 });
     physicsRef.current.checkOffset = { x: 0, y: 0, rot: 0 };
     physicsRef.current.submitOffset = { x: 0, y: 0, rot: 0 };
     setRatingComment({
       tone: 'neutral',
-      text: `Checkbox reset. Your ${physicsRef.current.lockedRating} / 5 rating remains locked in.`,
+      text: 'Reset back to 0 / 5. Because suffering is a circle.',
     });
   };
 
@@ -492,57 +448,68 @@ export default function Step5ElasticRating({
       : 'Peak r/badUIbattles Research Subject';
 
   return (
-    <div
-      ref={containerRef}
-      className="max-w-lg mx-auto bg-white border border-neutral-200 rounded-xl shadow-sm p-6 sm:p-8 overflow-hidden"
-    >
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-base font-medium text-neutral-800">Rating</span>
+    <div className="max-w-lg mx-auto bg-white border-4 border-black rounded-2xl shadow-[8px_8px_0_#000] p-6 sm:p-7 overflow-visible">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-neutral-200">
+        <div>
+          <span className="inline-block px-2 py-0.5 rounded bg-black text-amber-300 text-[10px] font-mono font-bold uppercase tracking-widest">
+            STAGE 05 / 05 — FINAL SURVEY
+          </span>
+          <h2 className="text-lg font-extrabold text-neutral-900 mt-1">
+            Rate Your Experience
+          </h2>
+        </div>
+
         <span
-          className={`text-base font-mono font-semibold inline-flex items-center gap-1.5 transition-colors ${
-            isResistingDecrease ? 'text-red-600 animate-micro-shake' : 'text-neutral-900'
+          className={`text-lg font-mono font-black px-3 py-1 rounded-lg border-2 transition-colors ${
+            resetFlash
+              ? 'bg-red-600 text-white border-black animate-micro-shake'
+              : rating === 5
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-500'
+              : 'bg-neutral-100 text-neutral-900 border-neutral-300'
           }`}
         >
-          {isResistingDecrease && <span className="text-xs">🔒</span>}
           {rating} / 5
         </span>
       </div>
 
-      {/* Live Rating Feedback Comment Banner */}
+      {/* Instant Sarcastic Rating Feedback Banner */}
       <div
-        className={`mb-2 px-3 py-2 rounded-md border text-xs font-medium transition-colors ${
+        className={`mt-3 px-3 py-2 rounded-lg border-2 text-xs font-bold transition-colors ${
           ratingComment.tone === 'resist'
-            ? 'bg-red-50 border-red-200 text-red-700'
+            ? 'bg-red-50 border-red-400 text-red-700'
             : ratingComment.tone === 'increase'
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-            : 'bg-neutral-50 border-neutral-200 text-neutral-600'
+            ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
+            : 'bg-amber-50 border-amber-300 text-neutral-800'
         }`}
       >
         {ratingComment.text}
       </div>
 
-      {/* 3D Parabolic/Hyperbolic Elastic Rope & Slider Canvas */}
-      <div className="relative -mx-2">
+      {/* Dedicated Canvas Area (No Overlapping Negative Margins) */}
+      <div className="mt-2 rounded-xl bg-neutral-50 border border-neutral-200 p-2">
         <canvas
           ref={canvasRef}
           width={460}
-          height={230}
+          height={165}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           className="w-full h-auto block cursor-grab active:cursor-grabbing touch-none"
         />
+        <p className="text-[11px] font-mono text-center text-neutral-500 pb-1">
+          Inverted Axis Active: Dragging RIGHT resets to 0. Grab the blue orb.
+        </p>
       </div>
 
-      {/* Confirmation Checkbox, Optional Comment & Submit Button */}
-      <div className="space-y-3 -mt-20 relative z-10">
+      {/* Cleanly Stacked Controls Below Canvas */}
+      <div className="mt-4 space-y-3 relative z-10">
         <label
           ref={checkboxRowRef}
           style={{
             transform: `translate(${checkOffset.x}px, ${checkOffset.y}px) rotate(${checkOffset.rot}deg)`,
           }}
-          className="flex items-start gap-2.5 text-xs text-neutral-700 cursor-pointer select-none transition-transform duration-75 bg-white/90 p-2 rounded border border-neutral-100"
+          className="flex items-start gap-2.5 text-xs text-neutral-800 cursor-pointer select-none transition-transform duration-75 bg-neutral-50 p-2.5 rounded-lg border border-neutral-200"
         >
           <input
             type="checkbox"
@@ -563,7 +530,6 @@ export default function Step5ElasticRating({
           <span>I confirm the rating is correct and cannot be changed once submitted</span>
         </label>
 
-        {/* Optional user comment box unlocked as rating increases */}
         <div>
           <input
             type="text"
@@ -572,9 +538,9 @@ export default function Step5ElasticRating({
             placeholder={
               rating >= 5
                 ? 'Leave a glowing 5-star compliment (optional)...'
-                : 'Add survey comment (increase rating to 5/5 to submit)...'
+                : 'Add survey comment (reach 5 / 5 to submit)...'
             }
-            className="w-full px-3 py-1.5 text-xs border border-neutral-200 rounded-md bg-neutral-50 focus:bg-white focus:outline-none focus:border-[#1DA1F2]"
+            className="w-full px-3 py-2 text-xs border border-neutral-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#1DA1F2]"
           />
         </div>
 
@@ -586,7 +552,7 @@ export default function Step5ElasticRating({
             style={{
               transform: `translate(${submitOffset.x}px, ${submitOffset.y}px) rotate(${submitOffset.rot}deg)`,
             }}
-            className="px-5 py-2 text-sm font-medium rounded border border-neutral-300 bg-neutral-100 hover:bg-neutral-200 text-neutral-900 transition-transform duration-100"
+            className="px-5 py-2 text-sm font-bold rounded-lg border-2 border-black bg-yellow-300 hover:bg-yellow-200 text-black shadow-[2px_2px_0_#000] transition-transform duration-100"
           >
             Submit
           </button>
@@ -595,7 +561,7 @@ export default function Step5ElasticRating({
             <button
               type="button"
               onClick={handleTryAgain}
-              className="text-xs font-mono text-[#1DA1F2] underline"
+              className="text-xs font-mono text-[#1DA1F2] underline font-semibold"
             >
               Rating submitted: {submittedRating} (*´∀`)~♥ — Click to try again
             </button>
@@ -604,20 +570,26 @@ export default function Step5ElasticRating({
       </div>
 
       {showDossier && (
-        <div className="mt-8 pt-6 border-t border-neutral-200 space-y-4">
+        <div className="mt-7 pt-5 border-t-2 border-dashed border-neutral-300 space-y-4">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-emerald-600">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-600">
               Verification Complete
             </span>
-            <h3 className="text-lg font-semibold text-neutral-900">
+            <h3 className="text-lg font-extrabold text-neutral-900">
               Final Hamster Psychological Evaluation Dossier
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F5F6F2] p-4 rounded-lg border border-neutral-200">
+          <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F5F6F2] p-4 rounded-xl border-2 border-neutral-300">
             <div>
               <div className="text-neutral-500">Applicant</div>
               <div className="font-semibold text-neutral-900">{applicantData.name || 'Anonymous'}</div>
+            </div>
+            <div>
+              <div className="text-neutral-500">Email</div>
+              <div className="font-semibold text-neutral-900 truncate">
+                {applicantData.email || 'None survived'}
+              </div>
             </div>
             <div>
               <div className="text-neutral-500">Date of Birth</div>
@@ -639,10 +611,14 @@ export default function Step5ElasticRating({
               <div className="text-neutral-500">Highest Sarcasm Level</div>
               <div className="font-semibold text-neutral-900">Level {highestTier} / 6</div>
             </div>
+            <div>
+              <div className="text-neutral-500">Final Rating</div>
+              <div className="font-bold text-emerald-700">{submittedRating} / 5 (Totally Fair)</div>
+            </div>
             {userNote.trim() && (
               <div className="col-span-2 pt-1 border-t border-neutral-200">
                 <div className="text-neutral-500">Submitted Survey Comment</div>
-                <div className="italic text-neutral-800">"{userNote.trim()}"</div>
+                <div className="italic text-neutral-800">&ldquo;{userNote.trim()}&rdquo;</div>
               </div>
             )}
             <div className="col-span-2 pt-1 border-t border-neutral-200">
@@ -654,7 +630,7 @@ export default function Step5ElasticRating({
           <button
             type="button"
             onClick={onResetPortal}
-            className="w-full py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-medium transition-colors"
+            className="w-full py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-bold transition-colors"
           >
             Exit &amp; Reset Portal
           </button>

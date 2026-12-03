@@ -189,7 +189,26 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
   };
 
   return (
-    <div className="max-w-2xl mx-auto rainbow-card-bg border-4 border-fuchsia-600 rounded-2xl rainbow-border-glow p-5 sm:p-7">
+    <div className="relative max-w-2xl mx-auto rainbow-card-bg border-4 border-fuchsia-600 rounded-2xl rainbow-border-glow p-5 sm:p-7">
+      {/* Visible Step 1 Floating Sarcasm Phrases (never block clicks) */}
+      <div className="pointer-events-none flex flex-wrap items-center justify-between gap-2 py-1.5 mb-3 select-none">
+        <span className="px-2.5 py-1 rounded-full bg-yellow-300 border-2 border-black font-comic-chaos text-[11px] font-black text-red-700 shadow-[2px_2px_0_#000] animate-float-phrase">
+          ⌨️ BACKSPACE IS A LIE
+        </span>
+        <span
+          className="px-2.5 py-1 rounded-full bg-cyan-300 border-2 border-black font-mono text-[11px] font-black text-black shadow-[2px_2px_0_#000] animate-float-phrase"
+          style={{ animationDelay: '-1.4s' }}
+        >
+          🤖 TRY NOT TO CRY WHILE TYPING
+        </span>
+        <span
+          className="px-2.5 py-1 rounded-full bg-lime-300 border-2 border-black font-comic-chaos text-[11px] font-black text-indigo-900 shadow-[2px_2px_0_#000] animate-float-phrase"
+          style={{ animationDelay: '-2.8s' }}
+        >
+          🐹 WE ALREADY JUDGED YOUR SPELLING
+        </span>
+      </div>
+
       <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b-4 border-dashed border-black">
         <div>
           <span className="inline-block px-2 py-0.5 rounded bg-black text-lime-300 text-[11px] font-mono font-bold tracking-widest">
