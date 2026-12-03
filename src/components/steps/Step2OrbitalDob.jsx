@@ -360,13 +360,28 @@ export default function Step2OrbitalDob({ onComplete, triggerInsult }) {
         </div>
 
         {meltdownStage === 0 && (
-          <button
-            type="button"
-            onClick={handleSubmit}
-            className="mt-3 px-5 py-1.5 text-sm bg-neutral-200 hover:bg-neutral-300 border border-neutral-400 text-neutral-900 cursor-pointer"
-          >
-            submit
-          </button>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={handleSubmit}
+              className="px-5 py-1.5 text-sm bg-neutral-200 hover:bg-neutral-300 border border-neutral-400 text-neutral-900 cursor-pointer"
+            >
+              submit
+            </button>
+            {/* TEMP DEV BYPASS — remove after completion */}
+            <button
+              type="button"
+              onClick={() =>
+                onComplete({
+                  dob: formatDate(new Date(dobMs)),
+                  stats: computeExactAgeStats(new Date(dobMs)),
+                })
+              }
+              className="px-3 py-1.5 text-xs border border-dashed border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-800 cursor-pointer"
+            >
+              Temp Bypass Solar System →
+            </button>
+          </div>
         )}
       </div>
 

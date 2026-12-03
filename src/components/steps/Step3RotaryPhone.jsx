@@ -386,14 +386,29 @@ export default function Step3RotaryPhone({ onComplete, triggerInsult }) {
           <span className="relative z-10">Hold 1.5s: Clear Last Digit</span>
         </button>
 
-        <button
-          type="button"
-          disabled={digits.length < 10}
-          onClick={() => onComplete({ phone: formattedPhone })}
-          className="px-4 py-2 text-sm font-medium rounded bg-neutral-900 text-white disabled:bg-neutral-300 disabled:text-neutral-500 hover:bg-neutral-800 transition-colors"
-        >
-          Verify Phone Number →
-        </button>
+        <div className="flex items-center gap-2">
+          {/* TEMP DEV BYPASS — remove after completion */}
+          <button
+            type="button"
+            onClick={() =>
+              onComplete({
+                phone: digits.length === 10 ? formattedPhone : '+1 (555) 867-5309',
+              })
+            }
+            className="px-3 py-2 text-xs font-mono border border-dashed border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded transition-colors"
+          >
+            Temp Skip Phone →
+          </button>
+
+          <button
+            type="button"
+            disabled={digits.length < 10}
+            onClick={() => onComplete({ phone: formattedPhone })}
+            className="px-4 py-2 text-sm font-medium rounded bg-neutral-900 text-white disabled:bg-neutral-300 disabled:text-neutral-500 hover:bg-neutral-800 transition-colors"
+          >
+            Verify Phone Number →
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -244,6 +244,22 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
           </div>
         )}
 
+        {/* TEMP DEV BYPASS — remove after completion */}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() =>
+              onComplete({
+                name: fullName.trim() || 'Temp Dev Applicant',
+                legacyLayoutUsed: legacyLayout,
+              })
+            }
+            className="px-3 py-1.5 text-xs font-mono border border-dashed border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded transition-colors"
+          >
+            Temp Bypass Step 1 (Skip Math &amp; Squares) →
+          </button>
+        </div>
+
         {statusMessage && (
           <p className="text-xs font-mono text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">
             {statusMessage}
