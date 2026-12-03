@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { audioEngine } from '../../utils/audioEngine';
 
 const LEGACY_MAP = {
   k: 'g',
@@ -13,9 +14,15 @@ const LEGACY_MAP = {
   R: 'L',
 };
 
+const BONUS_GARBAGE = ['x', 'z', 'q', 'w', 'j', '?', '!'];
+
 export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [legacyLayout, setLegacyLayout] = useState(true);
+  const [lastBetrayal, setLastBetrayal] = useState('None yet — start typing to suffer.');
+  const [inputWiggle, setInputWiggle] = useState(false);
+
   const [mathPhase, setMathPhase] = useState(1); // 1: 7x8+4, 2: 144/12+sqrt(81), 3: 2+2
   const [mathInput, setMathInput] = useState('');
   const [mathSolved, setMathSolved] = useState(false);
@@ -24,23 +31,75 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
   const [gridFailures, setGridFailures] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
 
-  const handleNameChange = (e) => {
-    const raw = e.target.value;
+  const triggerInputWiggle = () => {
+    setInputWiggle(true);
+    setTimeout(() => setInputWiggle(false), 260);
+  };
+
+  /**
+   * Hostile keyboard handler:
+   * - Translates letters using LEGACY_MAP (k->g, a->e, m->n, s->c, r->l)
+   * - Randomly flips case (~25%)
+   * - Backspace Betrayal (~50% chance to append a random garbage letter instead of deleting!)
+   */
+  const handleHostileTextChange = (raw, currentVal, setter, fieldLabel) => {
     if (!legacyLayout) {
-      setFullName(raw);
+      setter(raw);
       return;
     }
-    // Only remap newly added characters when typing forward to feel authentically hostile
-    if (raw.length > fullName.length) {
-      const added = raw.slice(fullName.length);
+
+    // Backspace betrayal: user tried to delete a character
+    if (raw.length < currentVal.length) {
+      if (Math.random() < 0.5) {
+        const junk = BONUS_GARBAGE[Math.floor(Math.random() * BONUS_GARBAGE.length)];
+        const betrayed = currentVal + junk;
+        setter(betrayed);
+        setLastBetrayal(`${fieldLabel}: Backspace betrayed! Appended '${junk}' instead of deleting.`);
+        triggerInputWiggle();
+        audioEngine.playHamsterSqueak();
+        return;
+      }
+      setter(raw);
+      setLastBetrayal(`${fieldLabel}: Deleted 1 char (we let you keep that one).`);
+      return;
+    }
+
+    // Forward typing betrayal
+    if (raw.length > currentVal.length) {
+      const added = raw.slice(currentVal.length);
+      let betrayalNote = '';
       const mapped = added
         .split('')
-        .map((ch) => LEGACY_MAP[ch] ?? ch)
+        .map((ch) => {
+          let out = LEGACY_MAP[ch] ?? ch;
+          if (out !== ch) {
+            betrayalNote = `'${ch}' → '${out}'`;
+          } else if (/[a-z]/i.test(out) && Math.random() < 0.25) {
+            out = out === out.toUpperCase() ? out.toLowerCase() : out.toUpperCase();
+            betrayalNote = `Case-flipped '${ch}' → '${out}'`;
+          }
+          return out;
+        })
         .join('');
-      setFullName(fullName + mapped);
-    } else {
-      setFullName(raw);
+
+      let finalVal = currentVal + mapped;
+
+      // Occasional extra duplicate/swap annoyance (~15% chance)
+      if (finalVal.length >= 2 && Math.random() < 0.15) {
+        const swapJunk = BONUS_GARBAGE[Math.floor(Math.random() * 4)];
+        finalVal += swapJunk;
+        betrayalNote = `${betrayalNote || 'Key'} + bonus '${swapJunk}'`;
+      }
+
+      if (betrayalNote) {
+        setLastBetrayal(`${fieldLabel}: ${betrayalNote}`);
+        triggerInputWiggle();
+      }
+      setter(finalVal);
+      return;
     }
+
+    setter(raw);
   };
 
   const getPromptText = () => {
@@ -60,7 +119,6 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
     const numeric = Number(mathInput.trim());
 
     if (mathPhase === 1) {
-      // PRD: Attempt 1 rejects regardless of typing 60 with Line #11 and mutates question
       triggerInsult('Step 1 CAPTCHA Attempt 1', { forcedLineId: 11 });
       setStatusMessage(
         numeric === 60
@@ -77,7 +135,6 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
         setMathSolved(true);
         setStatusMessage('Mathematics accepted. Now locate the invisible hamster.');
       } else {
-        // Transition to Pity Mode (Lines 101-102)
         triggerInsult('Step 1 CAPTCHA Attempt 2 -> Pity Mode', {
           forcedLineId: Math.random() < 0.5 ? 101 : 102,
         });
@@ -88,7 +145,6 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
       return;
     }
 
-    // mathPhase === 3 (Pity Mode)
     if (numeric === 4) {
       setMathSolved(true);
       setStatusMessage('Congratulations on 2 + 2. One final security check remains.');
@@ -125,63 +181,109 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
       return;
     }
 
-    // After 2 failures, clicking any square works
     onComplete({
       name: fullName.trim(),
+      email: email.trim(),
       legacyLayoutUsed: legacyLayout,
     });
   };
 
   return (
-    <div className="max-w-lg mx-auto bg-white border border-neutral-200 rounded-xl shadow-sm p-6 sm:p-8">
-      <div className="mb-6">
-        <span className="text-[11px] font-mono uppercase tracking-widest text-neutral-400">
-          Stage 01 — Applicant Onboarding
+    <div className="max-w-2xl mx-auto rainbow-card-bg border-4 border-fuchsia-600 rounded-2xl rainbow-border-glow p-5 sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b-4 border-dashed border-black">
+        <div>
+          <span className="inline-block px-2 py-0.5 rounded bg-black text-lime-300 text-[11px] font-mono font-bold tracking-widest">
+            STAGE 01 / 05
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-indigo-800 mt-1 drop-shadow-[1px_1px_0_#fff]">
+            APPLICANT IDENTITY &amp; HOSTILE KEYBOARD TEST
+          </h1>
+        </div>
+        <span className="px-3 py-1 rounded-full bg-fuchsia-600 border-2 border-black text-yellow-200 font-comic-chaos text-xs font-bold animate-badge-wiggle shadow-[2px_2px_0_#000]">
+          100% Unreliable Keystrokes!
         </span>
-        <h1 className="text-xl font-semibold text-neutral-900 mt-1">
-          Identity &amp; Human Verification
-        </h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Please enter your legal name and complete our standard anti-bot challenge.
-        </p>
       </div>
 
-      <div className="space-y-5">
-        <div>
+      <div className="mt-4 p-3 rounded-xl bg-white/95 border-2 border-black text-xs sm:text-sm text-neutral-900 leading-relaxed shadow-[3px_3px_0_#000]">
+        Please enter your <strong>Legal Full Name</strong> and <strong>Email Address</strong> below. To enhance
+        security, our Hamster Keyboard Driver automatically scrambles select letters (e.g.,{' '}
+        <code className="px-1 py-0.5 rounded bg-amber-200 border border-amber-500 font-mono">k → g</code>,{' '}
+        <code className="px-1 py-0.5 rounded bg-amber-200 border border-amber-500 font-mono">a → e</code>), randomly
+        flips capitalization, and <strong>Backspace</strong> occasionally appends random bonus garbage letters.
+      </div>
+
+      {/* Hostile Name + Email Dual Boxes */}
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div
+          className={`p-4 rounded-xl bg-violet-200/95 border-4 border-indigo-700 shadow-[4px_4px_0_#000] transition-transform ${
+            inputWiggle ? 'animate-micro-shake' : ''
+          }`}
+        >
           <label
             htmlFor="applicant-name"
-            className="block text-xs font-medium uppercase tracking-wide text-neutral-600 mb-1.5"
+            className="block text-xs font-black uppercase tracking-wide text-black mb-2"
           >
-            Full Legal Name
+            FULL NAME (TRY TYPING YOUR NAME):
           </label>
           <input
             id="applicant-name"
             type="text"
             value={fullName}
-            onChange={handleNameChange}
-            placeholder="e.g., Mark Kars"
+            onChange={(e) =>
+              handleHostileTextChange(e.target.value, fullName, setFullName, 'Name')
+            }
+            placeholder="Type here and watch your identity mutate"
             autoComplete="off"
-            className="w-full px-3.5 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:border-neutral-900"
+            className="w-full px-3 py-2.5 text-sm font-bold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-4 focus:ring-fuchsia-500"
           />
-          {legacyLayout && (
-            <p className="text-[11px] text-neutral-400 mt-1">
-              Input encoded via Standard Citizen Keymap v1.4
-            </p>
-          )}
+          <p className="text-[11px] font-mono font-bold text-indigo-950 mt-2 break-words">
+            Last Key Betrayed: <span className="text-red-700">{lastBetrayal}</span>
+          </p>
         </div>
 
+        <div className="p-4 rounded-xl bg-emerald-200/95 border-4 border-red-500 shadow-[4px_4px_0_#000]">
+          <label
+            htmlFor="applicant-email"
+            className="block text-xs font-comic-chaos font-bold uppercase tracking-wide text-black mb-2"
+          >
+            EMAIL ADDRESS (GOOD LUCK WITH &apos;@&apos;):
+          </label>
+          <input
+            id="applicant-email"
+            type="text"
+            value={email}
+            onChange={(e) =>
+              handleHostileTextChange(e.target.value, email, setEmail, 'Email')
+            }
+            placeholder="hamster@disappointment.org"
+            autoComplete="off"
+            className="w-full px-3 py-2.5 text-sm font-bold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-4 focus:ring-yellow-400"
+          />
+          <p className="text-[11px] font-mono text-emerald-950 mt-2">
+            {legacyLayout
+              ? 'Keyboard Trust Level: 0% (Hostile Driver Active)'
+              : 'Legacy driver disabled. Briefly functional.'}
+          </p>
+        </div>
+      </div>
+
+      {/* Arithmetic / Invisible Hamster Challenge */}
+      <div className="mt-4">
         {!mathSolved ? (
-          <form onSubmit={handleMathSubmit} className="p-4 rounded-lg bg-[#F5F6F2] border border-neutral-200 space-y-3">
+          <form
+            onSubmit={handleMathSubmit}
+            className="p-4 rounded-xl bg-yellow-100/95 border-4 border-black space-y-3 shadow-[4px_4px_0_#000]"
+          >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-mono uppercase tracking-wider text-neutral-500">
-                Arithmetic Challenge
+              <span className="text-xs font-mono font-black uppercase tracking-wider text-fuchsia-700">
+                Arithmetic Torture Challenge
               </span>
-              <span className="text-[11px] font-mono text-neutral-400">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-black text-yellow-300">
                 Attempt #{mathPhase}
               </span>
             </div>
 
-            <p className="text-sm font-medium text-neutral-900">{getPromptText()}</p>
+            <p className="text-base font-extrabold text-black">{getPromptText()}</p>
 
             <div className="flex gap-2">
               <input
@@ -190,28 +292,28 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
                 value={mathInput}
                 onChange={(e) => setMathInput(e.target.value)}
                 placeholder="Enter numeric result"
-                className="flex-1 px-3 py-2 text-sm bg-white border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                className="flex-1 px-3 py-2 text-sm font-bold bg-white border-2 border-black rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-600"
               />
               <button
                 type="submit"
-                className="px-4 py-2 text-sm font-medium bg-neutral-900 text-white rounded-md hover:bg-neutral-800 transition-colors"
+                className="px-4 py-2 text-sm font-black bg-black text-lime-300 rounded-md hover:bg-neutral-800 border-2 border-black transition-colors"
               >
                 Verify
               </button>
             </div>
           </form>
         ) : (
-          <div className="p-4 rounded-lg bg-[#F5F6F2] border border-neutral-200 space-y-3">
+          <div className="p-4 rounded-xl bg-cyan-100/95 border-4 border-black space-y-3 shadow-[4px_4px_0_#000]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono uppercase tracking-wider text-neutral-500">
+              <span className="text-xs font-mono font-black uppercase tracking-wider text-indigo-800">
                 Visual Security Grid
               </span>
-              <span className="text-[11px] font-mono text-neutral-400">
+              <span className="text-[11px] font-mono font-bold text-black">
                 {gridFailures >= 2 ? 'Sensitivity: Relaxed' : 'Precision Required'}
               </span>
             </div>
 
-            <p className="text-sm font-medium text-neutral-900">
+            <p className="text-sm font-extrabold text-black">
               Select all squares containing an invisible hamster
             </p>
 
@@ -224,10 +326,10 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
                     type="button"
                     onClick={() => toggleCell(idx)}
                     aria-label={`Grid square ${idx + 1}`}
-                    className={`h-16 bg-white rounded border transition-all ${
+                    className={`h-16 bg-white rounded border-2 transition-all ${
                       isSelected
-                        ? 'border-neutral-900 ring-2 ring-neutral-900/20 bg-amber-50/40'
-                        : 'border-neutral-300 hover:border-neutral-400'
+                        ? 'border-fuchsia-600 ring-4 ring-yellow-300 bg-yellow-100'
+                        : 'border-black hover:bg-lime-100'
                     }`}
                   />
                 );
@@ -237,43 +339,44 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
             <button
               type="button"
               onClick={handleGridVerify}
-              className="w-full py-2 text-sm font-medium bg-neutral-900 text-white rounded-md hover:bg-neutral-800 transition-colors"
+              className="w-full py-2 text-sm font-black bg-black text-yellow-300 rounded-md hover:bg-neutral-800 transition-colors"
             >
               Confirm Visual Scan &amp; Continue →
             </button>
           </div>
         )}
-
-        {/* TEMP DEV BYPASS — remove after completion */}
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() =>
-              onComplete({
-                name: fullName.trim() || 'Temp Dev Applicant',
-                legacyLayoutUsed: legacyLayout,
-              })
-            }
-            className="px-3 py-1.5 text-xs font-mono border border-dashed border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded transition-colors"
-          >
-            Temp Bypass Step 1 (Skip Math &amp; Squares) →
-          </button>
-        </div>
-
-        {statusMessage && (
-          <p className="text-xs font-mono text-red-600 bg-red-50 border border-red-200 rounded px-3 py-2">
-            {statusMessage}
-          </p>
-        )}
       </div>
 
+      {/* TEMP DEV BYPASS — remove after completion */}
+      <div className="mt-3 flex justify-end">
+        <button
+          type="button"
+          onClick={() =>
+            onComplete({
+              name: fullName.trim() || 'Temp Dev Applicant',
+              email: email.trim(),
+              legacyLayoutUsed: legacyLayout,
+            })
+          }
+          className="px-3 py-1.5 text-xs font-mono font-bold border-2 border-dashed border-black bg-yellow-300 hover:bg-yellow-200 text-black rounded shadow-[2px_2px_0_#000] transition-colors"
+        >
+          Temp Bypass Step 1 (Skip Math &amp; Squares) →
+        </button>
+      </div>
+
+      {statusMessage && (
+        <p className="mt-3 text-xs font-mono font-bold text-white bg-red-600 border-2 border-black rounded px-3 py-2 shadow-[3px_3px_0_#000]">
+          {statusMessage}
+        </p>
+      )}
+
       {/* Hidden-in-plain-sight Legacy Layout Toggle */}
-      <div className="mt-8 pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-400">
+      <div className="mt-5 pt-3 border-t-2 border-black/30 flex items-center justify-between text-[11px] font-bold text-black">
         <span>HAMSTER Identity Gateway</span>
         <button
           type="button"
           onClick={() => setLegacyLayout((v) => !v)}
-          className="hover:text-neutral-600 underline decoration-dotted"
+          className="hover:text-fuchsia-800 underline decoration-dotted"
         >
           {legacyLayout ? 'Disable Legacy Layout' : 'Enable Legacy Layout'}
         </button>
