@@ -46,14 +46,64 @@
 
 @keyframes hue-wobble {
   0% {
-    filter: hue-rotate(0deg) saturate(1.25);
+    filter: hue-rotate(0deg) saturate(1.25) brightness(0.9) contrast(1.1);
   }
-  50% {
-    filter: hue-rotate(180deg) saturate(1.45);
+  9% {
+    filter: hue-rotate(42deg) saturate(1.9) brightness(1.75) contrast(1.35);
+  }
+  17% {
+    filter: hue-rotate(85deg) saturate(1.1) brightness(0.55) contrast(1.25);
+  }
+  26% {
+    filter: hue-rotate(135deg) saturate(2.1) brightness(1.85) contrast(1.4);
+  }
+  34% {
+    filter: hue-rotate(170deg) saturate(1.3) brightness(0.68) contrast(1.15);
+  }
+  45% {
+    filter: hue-rotate(215deg) saturate(2.0) brightness(1.65) contrast(1.35);
+  }
+  53% {
+    filter: hue-rotate(248deg) saturate(1.0) brightness(0.48) contrast(1.4);
+  }
+  64% {
+    filter: hue-rotate(288deg) saturate(2.2) brightness(1.9) contrast(1.45);
+  }
+  75% {
+    filter: hue-rotate(312deg) saturate(1.2) brightness(0.75) contrast(1.2);
+  }
+  84% {
+    filter: hue-rotate(338deg) saturate(1.95) brightness(1.7) contrast(1.3);
+  }
+  92% {
+    filter: hue-rotate(350deg) saturate(1.15) brightness(0.58) contrast(1.3);
   }
   100% {
-    filter: hue-rotate(360deg) saturate(1.25);
+    filter: hue-rotate(360deg) saturate(1.25) brightness(0.9) contrast(1.1);
   }
+}
+
+@keyframes glare-surge-a {
+  0%   { opacity: 0.2; transform: translate(-10%, -10%) scale(0.9); }
+  18%  { opacity: 0.88; transform: translate(18%, 12%) scale(1.25); }
+  37%  { opacity: 0.15; transform: translate(32%, -15%) scale(0.8); }
+  59%  { opacity: 0.92; transform: translate(-18%, 22%) scale(1.35); }
+  79%  { opacity: 0.25; transform: translate(8%, -8%) scale(0.95); }
+  100% { opacity: 0.2; transform: translate(-10%, -10%) scale(0.9); }
+}
+
+@keyframes glare-surge-b {
+  0%   { opacity: 0.85; transform: translate(15%, 10%) scale(1.2); }
+  24%  { opacity: 0.12; transform: translate(-22%, -14%) scale(0.85); }
+  46%  { opacity: 0.9; transform: translate(-10%, 24%) scale(1.3); }
+  68%  { opacity: 0.22; transform: translate(24%, -18%) scale(0.9); }
+  88%  { opacity: 0.8; transform: translate(-14%, 5%) scale(1.15); }
+  100% { opacity: 0.85; transform: translate(15%, 10%) scale(1.2); }
+}
+
+@keyframes counter-moire-slide {
+  0%   { background-position: 0px 0px; }
+  100% { background-position: -320px 180px; }
 }
 
 @keyframes card-rainbow-flow {
@@ -126,7 +176,34 @@
       #ff0040
     );
   background-size: 266px 266px, 400% 400%;
-  animation: rainbow-stripes-slide 5.5s linear infinite, hue-wobble 9s linear infinite;
+  animation: rainbow-stripes-slide 5.5s linear infinite, hue-wobble 4.3s ease-in-out infinite;
+}
+
+.rainbow-moire-overlay {
+  background-image: repeating-linear-gradient(
+    -40deg,
+    rgba(255, 255, 255, 0.24) 0px,
+    rgba(255, 255, 255, 0.24) 10px,
+    rgba(0, 0, 0, 0.26) 10px,
+    rgba(0, 0, 0, 0.26) 20px,
+    rgba(255, 255, 0, 0.22) 20px,
+    rgba(255, 255, 0, 0.22) 30px
+  );
+  background-size: 160px 160px;
+  mix-blend-mode: overlay;
+  animation: counter-moire-slide 3.7s linear infinite;
+}
+
+.glare-orb-a {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(255, 238, 0, 0.55) 35%, rgba(255, 0, 229, 0) 70%);
+  mix-blend-mode: screen;
+  animation: glare-surge-a 3.9s ease-in-out infinite;
+}
+
+.glare-orb-b {
+  background: radial-gradient(circle, rgba(0, 255, 255, 0.9) 0%, rgba(0, 255, 85, 0.5) 38%, rgba(0, 0, 0, 0) 72%);
+  mix-blend-mode: hard-light;
+  animation: glare-surge-b 5.1s ease-in-out infinite;
 }
 
 .rainbow-card-bg {

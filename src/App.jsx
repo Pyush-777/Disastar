@@ -75,6 +75,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen relative overflow-hidden rainbow-chaos-bg text-neutral-900">
+      {/* Counter-scrolling Moiré & random brightness glare surges */}
+      <div className="pointer-events-none fixed inset-0 z-0 rainbow-moire-overlay" />
+      <div className="pointer-events-none fixed -top-32 -left-32 w-[75vw] h-[75vw] rounded-full z-0 glare-orb-a" />
+      <div className="pointer-events-none fixed -bottom-32 -right-32 w-[75vw] h-[75vw] rounded-full z-0 glare-orb-b" />
+
       {/* Irritating drifting background stickers that never block clicks */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden z-0 select-none opacity-45">
         <div
