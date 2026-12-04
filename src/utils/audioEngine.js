@@ -5,6 +5,7 @@ class HamsterAudioEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.adAlarmNodes = null;
   }
 
   _ensureContext() {
@@ -23,6 +24,9 @@ class HamsterAudioEngine {
 
   setMuted(muted) {
     this.muted = muted;
+    if (this.adAlarmNodes && this.ctx) {
+      this.adAlarmNodes.gain.gain.setTargetAtTime(muted ? 0 : this.adAlarmNodes.lastGain, this.ctx.currentTime, 0.03);
+    }
   }
 
   /**
@@ -309,6 +313,74 @@ class HamsterAudioEngine {
       osc.start(t);
       osc.stop(t + dur + 0.02);
     });
+  }
+
+  /**
+   * High-volume continuous ad siren/buzz for #07 Fake Close + #03 Leaky Pump page.
+   * Volume surges when Pump is pressed and decays as the pump leaks.
+   */
+  startAdAlarmLoop() {
+    const ctx = this._ensureContext();
+    if (!ctx || this.adAlarmNodes) return;
+
+    const now = ctx.currentTime;
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const gain = ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'square';
+    osc1.frequency.setValueAtTime(480, now);
+    osc2.frequency.setValueAtTime(512, now);
+
+    // Irritating warble modulation
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(7.5, now);
+    lfoGain.gain.setValueAtTime(55, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc1.frequency);
+    lfoGain.connect(osc2.frequency);
+
+    const initialGain = 0.16;
+    gain.gain.setValueAtTime(this.muted ? 0 : initialGain, now);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc1.start(now);
+    osc2.start(now);
+    lfo.start(now);
+
+    this.adAlarmNodes = { osc1, osc2, lfo, gain, lastGain: initialGain };
+  }
+
+  updateAdAlarmVolume(pumpPct) {
+    if (!this.adAlarmNodes || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const clamped = Math.max(0, Math.min(100, pumpPct));
+    // High base volume when fake ad is open; surges even louder & higher-pitched when pumped
+    const targetGain = 0.11 + (clamped / 100) * 0.17;
+    const targetFreq = 460 + clamped * 5.2;
+    this.adAlarmNodes.lastGain = targetGain;
+    this.adAlarmNodes.gain.gain.setTargetAtTime(this.muted ? 0 : targetGain, now, 0.04);
+    this.adAlarmNodes.osc1.frequency.setTargetAtTime(targetFreq, now, 0.04);
+    this.adAlarmNodes.osc2.frequency.setTargetAtTime(targetFreq + 32, now, 0.04);
+  }
+
+  stopAdAlarmLoop() {
+    if (!this.adAlarmNodes) return;
+    try {
+      this.adAlarmNodes.osc1.stop();
+      this.adAlarmNodes.osc2.stop();
+      this.adAlarmNodes.lfo.stop();
+      this.adAlarmNodes.gain.disconnect();
+    } catch {
+      // ignore if already stopped
+    }
+    this.adAlarmNodes = null;
   }
 }
 

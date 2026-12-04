@@ -24,7 +24,7 @@ export function useHamsterSupervisor() {
     id: 0,
     level: 1,
     tierName: 'Mild Disappointment',
-    text: 'Oh look, another human who thinks they can fill out a form. Good luck surviving Step 1.',
+    text: 'Verify humanity! Do maths study! Oh look, another human who thinks they can fill out a form. Good luck surviving Step 1.',
     context: 'System Ready',
     tick: 0,
   });

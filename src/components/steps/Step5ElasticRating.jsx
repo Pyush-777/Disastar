@@ -22,6 +22,7 @@ export default function Step5ElasticRating({
   highestTier,
   startTime,
   onResetPortal,
+  onContinueAfterRating,
   triggerInsult,
 }) {
   const canvasRef = useRef(null);
@@ -452,7 +453,7 @@ export default function Step5ElasticRating({
       <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-neutral-200">
         <div>
           <span className="inline-block px-2 py-0.5 rounded bg-black text-amber-300 text-[10px] font-mono font-bold uppercase tracking-widest">
-            STAGE 05 / 05 — FINAL SURVEY
+            STAGE 06 / 07 — FINAL SURVEY
           </span>
           <h2 className="text-lg font-extrabold text-neutral-900 mt-1">
             Rate Your Experience
@@ -557,6 +558,17 @@ export default function Step5ElasticRating({
             Submit
           </button>
 
+          {/* TEMP DEV BYPASS — remove after completion */}
+          {onContinueAfterRating && (
+            <button
+              type="button"
+              onClick={onContinueAfterRating}
+              className="px-3 py-1.5 text-xs font-mono font-bold border-2 border-dashed border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded cursor-pointer"
+            >
+              Temp Skip Rating →
+            </button>
+          )}
+
           {submittedRating !== null && (
             <button
               type="button"
@@ -627,13 +639,24 @@ export default function Step5ElasticRating({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onResetPortal}
-            className="w-full py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-bold transition-colors"
-          >
-            Exit &amp; Reset Portal
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {onContinueAfterRating && (
+              <button
+                type="button"
+                onClick={onContinueAfterRating}
+                className="flex-1 py-2.5 px-4 rounded-lg bg-[#ffe600] hover:bg-yellow-300 text-black text-sm font-extrabold border-2 border-black shadow-[3px_3px_0_#000] transition-colors cursor-pointer"
+              >
+                Proceed to Stage 7: Final Details Form →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onResetPortal}
+              className="py-2.5 px-4 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-bold transition-colors cursor-pointer"
+            >
+              Exit &amp; Reset Portal
+            </button>
+          </div>
         </div>
       )}
     </div>

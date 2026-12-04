@@ -2,13 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../../utils/audioEngine';
 
 function generateOtp() {
-  return Array.from({ length: 6 }, () => Math.floor(Math.random() * 10)).join('');
+  return '994' + Array.from({ length: 3 }, () => Math.floor(Math.random() * 10)).join('');
 }
 
 export default function Step4BallisticOtp({ phone, activeTierLevel, onComplete, triggerInsult }) {
   const canvasRef = useRef(null);
 
-  const [targetOtp, setTargetOtp] = useState('525483');
+  const [targetOtp, setTargetOtp] = useState(() => generateOtp());
   const [secondsLeft, setSecondsLeft] = useState(45);
   const [enteredDigits, setEnteredDigits] = useState([]);
   const [otpsAttempted, setOtpsAttempted] = useState(67);

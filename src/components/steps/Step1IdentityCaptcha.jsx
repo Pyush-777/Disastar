@@ -44,9 +44,9 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
   const [showPassword, setShowPassword] = useState(false);
 
   // Live Supervisor Banner (PRD 3.1) directly above the login card
-  const firstName = fullName.trim().split(/\s+/)[0] || 'Suman';
+  const firstName = fullName.trim().split(/\s+/)[0] || 'Applicant';
   const [supervisorRoast, setSupervisorRoast] = useState(
-    'Oh look, another human who thinks they can fill out a form. Good luck, Suman.'
+    'Verify humanity! Do maths study! Oh look, another human who thinks they can fill out a form. Good luck!'
   );
   const [shakeTick, setShakeTick] = useState(0);
 
@@ -474,7 +474,7 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-4 border-black">
           <div>
             <span className="font-jetbrains-mono text-[11px] font-extrabold uppercase tracking-widest bg-black text-[#2ee56b] px-2 py-0.5 rounded">
-              STAGE 01 / 05 — HOSTILE AUTHENTICATION
+              STAGE 01 / 07 — HOSTILE AUTHENTICATION
             </span>
             <h1 className="font-space-grotesk text-2xl sm:text-3xl font-extrabold text-black mt-1.5">
               CITIZEN LOGIN PORTAL
@@ -501,7 +501,7 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
                 value={fullName}
                 onKeyDown={handleNameKeyDown}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Enter your legal name (e.g. Suman)"
+                placeholder="Enter your legal name"
                 autoComplete="off"
                 className="flex-1 px-3 py-2.5 font-jetbrains-mono text-sm font-semibold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
               />
@@ -537,7 +537,7 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
               value={email}
               onKeyDown={handleEmailKeyDown}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="suman@ministry.gov"
+              placeholder="citizen@ministry.gov"
               autoComplete="off"
               className="w-full px-3 py-2.5 font-jetbrains-mono text-sm font-semibold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
             />
@@ -711,8 +711,8 @@ export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
             type="button"
             onClick={() =>
               onComplete({
-                name: fullName.trim() || 'Suman',
-                email: email.trim() || 'suman@ministry.gov',
+                name: fullName.trim() || 'Applicant',
+                email: email.trim() || 'citizen@ministry.gov',
                 legacyLayoutUsed: legacyLayout,
               })
             }
