@@ -12,6 +12,64 @@
   }
 }
 
+.font-space-grotesk {
+  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-jetbrains-mono {
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+@keyframes rainbowScroll {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 280px 280px;
+  }
+}
+
+@keyframes rageShake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-8px) rotate(-0.6deg); }
+  30% { transform: translateX(8px) rotate(0.6deg); }
+  45% { transform: translateX(-6px) rotate(-0.4deg); }
+  60% { transform: translateX(6px) rotate(0.4deg); }
+  75% { transform: translateX(-3px); }
+}
+
+@keyframes wheelSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.animate-rage-shake {
+  animation: rageShake 0.35s ease-in-out;
+}
+
+.animate-wheel-spin {
+  animation: wheelSpin 2.2s linear infinite;
+  transform-origin: center;
+}
+
+.prd-login-card {
+  background: linear-gradient(135deg, #b8e4ff 0%, #f5c6ec 50%, #ff9eb5 100%);
+  border: 4px solid #000000;
+  box-shadow: 10px 10px 0px #000000;
+}
+
+.panic-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #ef4444 0px,
+    #ef4444 12px,
+    #facc15 12px,
+    #facc15 24px
+  );
+  background-size: 34px 34px;
+  animation: rainbowScroll 1.2s linear infinite;
+}
+
 .font-retro-mono {
   font-family: 'Courier New', Courier, monospace;
 }
@@ -148,35 +206,35 @@
 .rainbow-chaos-bg {
   background-image:
     repeating-linear-gradient(
-      125deg,
-      rgba(255, 0, 64, 0.72) 0px,
-      rgba(255, 0, 64, 0.72) 22px,
-      rgba(255, 136, 0, 0.72) 22px,
-      rgba(255, 136, 0, 0.72) 44px,
-      rgba(255, 238, 0, 0.72) 44px,
-      rgba(255, 238, 0, 0.72) 66px,
-      rgba(0, 255, 85, 0.72) 66px,
-      rgba(0, 255, 85, 0.72) 88px,
-      rgba(0, 229, 255, 0.72) 88px,
-      rgba(0, 229, 255, 0.72) 110px,
-      rgba(90, 0, 255, 0.72) 110px,
-      rgba(90, 0, 255, 0.72) 132px,
-      rgba(255, 0, 229, 0.72) 132px,
-      rgba(255, 0, 229, 0.72) 154px
+      135deg,
+      rgba(255, 59, 59, 0.78) 0px,
+      rgba(255, 59, 59, 0.78) 22px,
+      rgba(255, 153, 0, 0.78) 22px,
+      rgba(255, 153, 0, 0.78) 44px,
+      rgba(255, 230, 0, 0.78) 44px,
+      rgba(255, 230, 0, 0.78) 66px,
+      rgba(46, 229, 107, 0.78) 66px,
+      rgba(46, 229, 107, 0.78) 88px,
+      rgba(24, 210, 255, 0.78) 88px,
+      rgba(24, 210, 255, 0.78) 110px,
+      rgba(155, 92, 255, 0.78) 110px,
+      rgba(155, 92, 255, 0.78) 132px,
+      rgba(255, 79, 216, 0.78) 132px,
+      rgba(255, 79, 216, 0.78) 154px
     ),
     linear-gradient(
       45deg,
-      #ff0040,
-      #ff8800,
-      #ffee00,
-      #00ff55,
-      #00e5ff,
-      #5a00ff,
-      #ff00e5,
-      #ff0040
+      #ff3b3b,
+      #ff9900,
+      #ffe600,
+      #2ee56b,
+      #18d2ff,
+      #9b5cff,
+      #ff4fd8,
+      #ff3b3b
     );
-  background-size: 266px 266px, 400% 400%;
-  animation: rainbow-stripes-slide 5.5s linear infinite, hue-wobble 4.3s ease-in-out infinite;
+  background-size: 218px 218px, 400% 400%;
+  animation: rainbowScroll 4.5s linear infinite, hue-wobble 4.3s ease-in-out infinite;
 }
 
 .rainbow-moire-overlay {

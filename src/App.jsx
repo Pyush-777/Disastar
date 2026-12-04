@@ -94,39 +94,13 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-x-clip rainbow-chaos-bg text-neutral-900">
+    <div className="min-h-screen flex flex-col relative overflow-x-clip text-neutral-900">
+      {/* Isolated 7-color irritating rainbow & brightness surge background (never distorts foreground cards/header) */}
+      <div className="pointer-events-none fixed inset-0 z-0 rainbow-chaos-bg" />
       {/* Counter-scrolling Moiré & random brightness glare surges */}
       <div className="pointer-events-none fixed inset-0 z-0 rainbow-moire-overlay" />
       <div className="pointer-events-none fixed -top-32 -left-32 w-[75vw] h-[75vw] rounded-full z-0 glare-orb-a" />
       <div className="pointer-events-none fixed -bottom-32 -right-32 w-[75vw] h-[75vw] rounded-full z-0 glare-orb-b" />
-
-      {/* Visible drifting sarcastic stickers (pointer-events-none so clicks never block) */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-20 select-none opacity-95">
-        <div
-          className="hidden md:block absolute top-36 left-4 px-3 py-1 rounded-full bg-yellow-300 border-2 border-black font-comic-chaos text-xs font-black text-fuchsia-700 shadow-[3px_3px_0_#000] animate-float-chaos"
-          style={{ animationDelay: '0s' }}
-        >
-          100% HOSTILE COLORS!
-        </div>
-        <div
-          className="hidden md:block absolute top-48 right-6 px-3 py-1 rounded-full bg-cyan-300 border-2 border-black font-mono text-xs font-black text-red-700 shadow-[3px_3px_0_#000] animate-float-chaos"
-          style={{ animationDelay: '-2.2s' }}
-        >
-          YOUR EYES ARE WELCOME 🌈
-        </div>
-        <div
-          className="hidden md:block absolute bottom-24 left-8 px-3 py-1 rounded-md bg-lime-300 border-2 border-black font-comic-chaos text-xs font-black text-indigo-900 shadow-[3px_3px_0_#000] animate-float-chaos"
-          style={{ animationDelay: '-4.1s' }}
-        >
-          🐹 KEYBOARD TRUST: 0%
-        </div>
-        <div
-          className="hidden md:block absolute bottom-28 right-8 px-3 py-1 rounded-md bg-fuchsia-400 border-2 border-black font-mono text-xs font-black text-yellow-200 shadow-[3px_3px_0_#000] animate-float-chaos"
-          style={{ animationDelay: '-1.5s' }}
-        >
-          GOOD LUCK CONCENTRATING!
-        </div>
-      </div>
 
       {/* Fixed/Sticky Top Navbar */}
       <SupervisorBar

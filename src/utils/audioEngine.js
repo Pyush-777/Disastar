@@ -208,6 +208,108 @@ class HamsterAudioEngine {
       osc.stop(t + 0.062);
     });
   }
+
+  /**
+   * Key betrayal buzz (PRD 4) for swapped keys, blocked @, or decoy Fix/Show clicks.
+   */
+  playKeyBetrayalBuzz() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(165, now);
+    osc.frequency.linearRampToValueAtTime(105, now + 0.11);
+
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  /**
+   * High-pitched slide whistle / blip (520Hz -> 860Hz) on every checkbox dodge (PRD 3.3).
+   */
+  playDodgeChirp() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.13);
+
+    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  /**
+   * Upward chime as progress bar climbs toward 99%.
+   */
+  playProgressChime(stepIdx = 0) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    const base = 440 + stepIdx * 110;
+    osc.frequency.setValueAtTime(base, now);
+    osc.frequency.exponentialRampToValueAtTime(base * 1.25, now + 0.08);
+
+    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  /**
+   * Descending sad-trombone synth on 99% -> 45%/10% heartbreak crash (PRD 3.4).
+   */
+  playHeartbreakTrombone() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      { f1: 311.13, f2: 298, start: 0, dur: 0.16 },
+      { f1: 293.66, f2: 280, start: 0.17, dur: 0.16 },
+      { f1: 277.18, f2: 262, start: 0.34, dur: 0.16 },
+      { f1: 261.63, f2: 196, start: 0.51, dur: 0.38 },
+    ];
+    notes.forEach(({ f1, f2, start, dur }) => {
+      const t = now + start;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f1, t);
+      osc.frequency.linearRampToValueAtTime(f2, t + dur);
+
+      gain.gain.setValueAtTime(0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    });
+  }
 }
 
 export const audioEngine = new HamsterAudioEngine();

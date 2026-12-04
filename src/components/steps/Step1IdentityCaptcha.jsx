@@ -1,404 +1,726 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { audioEngine } from '../../utils/audioEngine';
 
-const LEGACY_MAP = {
+const KEY_SWAP_MAP = {
   k: 'g',
   a: 'e',
+  s: 'z',
   m: 'n',
-  s: 'c',
-  r: 'l',
+  u: 'o',
+  e: 'a',
   K: 'G',
   A: 'E',
+  S: 'Z',
   M: 'N',
-  S: 'C',
-  R: 'L',
+  U: 'O',
+  E: 'A',
 };
 
-const BONUS_GARBAGE = ['x', 'z', 'q', 'w', 'j', '?', '!'];
+const BACKSPACE_JUNK = ['z', 'lol', '?', 'x', 'ugh'];
+
+const SHIFTING_PASSWORD_RULES = [
+  'Rule: Must contain at least 1 uppercase letter and mild existential dread.',
+  'Rule: Must NOT contain the letter "e" (unless we decide otherwise in 4 chars).',
+  'Rule: Must include at least 2 numbers representing your failed attempts.',
+  'Rule: Must contain a special symbol that expresses silent disappointment.',
+  'Rule: Actually, any length works—we were just testing your compliance.',
+];
+
+const DODGE_TAUNTS = [
+  (n) => `Too slow, ${n}. Are your fingers lagging?`,
+  (n) => `Missed it, ${n}! Have you considered upgrading your mouse hand?`,
+  (n) => `Nice lunge, ${n}. That checkbox has better reflexes than you.`,
+  (n) => `Almost! Just kidding, ${n}, you weren't even close.`,
+];
 
 export default function Step1IdentityCaptcha({ onComplete, triggerInsult }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [legacyLayout, setLegacyLayout] = useState(true);
-  const [lastBetrayal, setLastBetrayal] = useState('None yet — start typing to suffer.');
-  const [inputWiggle, setInputWiggle] = useState(false);
 
-  const [mathPhase, setMathPhase] = useState(1); // 1: 7x8+4, 2: 144/12+sqrt(81), 3: 2+2
-  const [mathInput, setMathInput] = useState('');
-  const [mathSolved, setMathSolved] = useState(false);
+  const [atAttempts, setAtAttempts] = useState(0);
+  const [trustLevel, setTrustLevel] = useState(4);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const [selectedCells, setSelectedCells] = useState([]);
-  const [gridFailures, setGridFailures] = useState(0);
-  const [statusMessage, setStatusMessage] = useState('');
+  // Live Supervisor Banner (PRD 3.1) directly above the login card
+  const firstName = fullName.trim().split(/\s+/)[0] || 'Suman';
+  const [supervisorRoast, setSupervisorRoast] = useState(
+    'Oh look, another human who thinks they can fill out a form. Good luck, Suman.'
+  );
+  const [shakeTick, setShakeTick] = useState(0);
 
-  const triggerInputWiggle = () => {
-    setInputWiggle(true);
-    setTimeout(() => setInputWiggle(false), 260);
+  // Evasive "I solemnly swear..." control state (PRD 3.3)
+  const swearContainerRef = useRef(null);
+  const swearBtnRef = useRef(null);
+  const [dodgeQuota] = useState(() => 2 + Math.floor(Math.random() * 3)); // N = 2..4
+  const [dodgeCount, setDodgeCount] = useState(0);
+  const [swearVerified, setSwearVerified] = useState(false);
+  const [swearTransform, setSwearTransform] = useState({ x: 0, y: 0, rot: 0 });
+  const lastDodgeAtRef = useRef(0);
+
+  // 99% Yo-Yo Login Progress Bar state (PRD 3.4)
+  const [loginPhase, setLoginPhase] = useState('idle'); // 'idle' | 'running' | 'resolved'
+  const [progressPct, setProgressPct] = useState(0);
+  const [progressStatus, setProgressStatus] = useState('');
+  const [etaText, setEtaText] = useState('4m 59s');
+  const [isPanicBar, setIsPanicBar] = useState(false);
+  const [heartbreaks, setHeartbreaks] = useState(0);
+  const [enduranceSeconds, setEnduranceSeconds] = useState(0);
+  const [boostClicks, setBoostClicks] = useState(0);
+  const [formError, setFormError] = useState('');
+
+  const showTimerRef = useRef(null);
+  const yoYoTimersRef = useRef([]);
+  const boostClicksRef = useRef(0);
+
+  const roastUser = (text, context = 'Login Portal') => {
+    setSupervisorRoast(text);
+    setShakeTick((t) => t + 1);
+    triggerInsult(context, { countError: false, silent: true, customText: text });
   };
 
-  /**
-   * Hostile keyboard handler:
-   * - Translates letters using LEGACY_MAP (k->g, a->e, m->n, s->c, r->l)
-   * - Randomly flips case (~25%)
-   * - Backspace Betrayal (~50% chance to append a random garbage letter instead of deleting!)
-   */
-  const handleHostileTextChange = (raw, currentVal, setter, fieldLabel) => {
-    if (!legacyLayout) {
-      setter(raw);
+  useEffect(() => {
+    return () => {
+      if (showTimerRef.current) clearTimeout(showTimerRef.current);
+      yoYoTimersRef.current.forEach((id) => clearTimeout(id));
+    };
+  }, []);
+
+  // Endurance 120s timer when login Yo-Yo bar is active
+  useEffect(() => {
+    if (loginPhase !== 'running') return;
+    const iv = setInterval(() => {
+      setEnduranceSeconds((s) => {
+        const next = s + 1;
+        if (next >= 120) {
+          setLoginPhase('resolved');
+          setProgressPct(100);
+          setIsPanicBar(false);
+          setProgressStatus(`Welcome, ${firstName}. Endurance threshold (120s) survived.`);
+          audioEngine.playMortarSpark(true);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [loginPhase, firstName]);
+
+  // Helper to update trust telemetry between 0% and 9%
+  const bumpTrustTelemetry = () => {
+    setTrustLevel(Math.floor(Math.random() * 10));
+  };
+
+  // A. Full Name Hostile Keyboard Driver™ (PRD 3.2A)
+  const handleNameKeyDown = (e) => {
+    if (!legacyLayout) return;
+
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? fullName.length;
+    const end = input.selectionEnd ?? fullName.length;
+
+    // Backspace Sabotage (~45% chance)
+    if (e.key === 'Backspace') {
+      if (Math.random() < 0.45) {
+        e.preventDefault();
+        const junk = BACKSPACE_JUNK[Math.floor(Math.random() * BACKSPACE_JUNK.length)];
+        setFullName((prev) => prev + junk);
+        bumpTrustTelemetry();
+        audioEngine.playKeyBetrayalBuzz();
+        roastUser(
+          `Nice Backspace, ${firstName}. We appended "${junk}" for emotional support.`,
+          'Backspace Sabotage'
+        );
+      }
       return;
     }
 
-    // Backspace betrayal: user tried to delete a character
-    if (raw.length < currentVal.length) {
-      if (Math.random() < 0.5) {
-        const junk = BONUS_GARBAGE[Math.floor(Math.random() * BONUS_GARBAGE.length)];
-        const betrayed = currentVal + junk;
-        setter(betrayed);
-        setLastBetrayal(`${fieldLabel}: Backspace betrayed! Appended '${junk}' instead of deleting.`);
-        triggerInputWiggle();
-        audioEngine.playHamsterSqueak();
+    // Letter Substitution (~38% chance on printable single char)
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (Math.random() < 0.38) {
+        e.preventDefault();
+        let swapped = KEY_SWAP_MAP[e.key] ?? e.key;
+        if (/[a-z]/i.test(swapped) && Math.random() < 0.5) {
+          swapped = swapped === swapped.toUpperCase() ? swapped.toLowerCase() : swapped.toUpperCase();
+        }
+        const nextVal = fullName.slice(0, start) + swapped + fullName.slice(end);
+        setFullName(nextVal);
+        bumpTrustTelemetry();
+        audioEngine.playKeyBetrayalBuzz();
+        roastUser(
+          `We turned "${e.key}" into "${swapped}" for enhanced insecurity, ${firstName}.`,
+          'Key Substitution'
+        );
+        requestAnimationFrame(() => {
+          const pos = start + swapped.length;
+          input.setSelectionRange(pos, pos);
+        });
+      }
+    }
+  };
+
+  // Decoy "Fix" Button (30% delete last char, 70% corrupt random char)
+  const handleDecoyFix = () => {
+    audioEngine.playKeyBetrayalBuzz();
+    bumpTrustTelemetry();
+    if (!fullName) {
+      roastUser(`Fix what, ${firstName}? The box is literally empty.`, 'Decoy Fix Empty');
+      return;
+    }
+
+    if (Math.random() < 0.3) {
+      const next = fullName.slice(0, -1);
+      setFullName(next);
+      roastUser(`"Fixed" it by deleting your last character, ${firstName}. You're welcome.`, 'Decoy Fix');
+    } else {
+      const idx = Math.floor(Math.random() * fullName.length);
+      const junkChars = 'xzq@#?!&%';
+      const replacement = junkChars[Math.floor(Math.random() * junkChars.length)];
+      const next = fullName.slice(0, idx) + replacement + fullName.slice(idx + 1);
+      setFullName(next);
+      roastUser(`Helpful Fix™ replaced character #${idx + 1} with "${replacement}". Much better.`, 'Decoy Fix');
+    }
+  };
+
+  // B. Email Address @ Gatekeeper (PRD 3.2B)
+  const handleEmailKeyDown = (e) => {
+    if (!legacyLayout) return;
+    if (e.key === '@') {
+      if (atAttempts === 0) {
+        e.preventDefault();
+        const input = e.currentTarget;
+        const start = input.selectionStart ?? email.length;
+        const end = input.selectionEnd ?? email.length;
+        const nextVal = email.slice(0, start) + '(at)' + email.slice(end);
+        setEmail(nextVal);
+        setAtAttempts(1);
+        bumpTrustTelemetry();
+        audioEngine.playKeyBetrayalBuzz();
+        roastUser(`No "@" for you yet, ${firstName}. Enjoy "(at)" like it's 1997.`, 'Email @ Gatekeeper #1');
+        requestAnimationFrame(() => input.setSelectionRange(start + 4, start + 4));
+      } else if (atAttempts === 1) {
+        e.preventDefault();
+        const input = e.currentTarget;
+        const start = input.selectionStart ?? email.length;
+        const end = input.selectionEnd ?? email.length;
+        const nextVal = email.slice(0, start) + '#' + email.slice(end);
+        setEmail(nextVal);
+        setAtAttempts(2);
+        bumpTrustTelemetry();
+        audioEngine.playKeyBetrayalBuzz();
+        roastUser(`Still blocked! Here's a "#" instead, ${firstName}. Third time's the charm.`, 'Email @ Gatekeeper #2');
+        requestAnimationFrame(() => input.setSelectionRange(start + 1, start + 1));
+      } else {
+        setAtAttempts((a) => a + 1);
+      }
+    }
+  };
+
+  // C. Password Field: Shifting Rules + 900ms Teasing Show Button (PRD 3.2C)
+  const activeRuleIndex = Math.floor(password.length / 4) % SHIFTING_PASSWORD_RULES.length;
+  const activePasswordRule = SHIFTING_PASSWORD_RULES[activeRuleIndex];
+
+  const getStrengthInsult = () => {
+    if (!password) return `Strength: Non-existent. Just like your focus, ${firstName}.`;
+    if (password.length < 5) return `Strength: Weak. Like your willpower, ${firstName}.`;
+    if (password.length < 10) return `Strength: Mediocre. A sleepy hamster could guess this, ${firstName}.`;
+    return `Strength: Overcompensating. Still embarrassingly hackable, ${firstName}.`;
+  };
+
+  const handleTeasingShow = () => {
+    if (showTimerRef.current) clearTimeout(showTimerRef.current);
+    setShowPassword(true);
+    audioEngine.playKeyBetrayalBuzz();
+    roastUser(
+      password
+        ? `Really, ${firstName}? "${password}"? That's the best your neurons produced?`
+        : `You clicked Show on an empty password box, ${firstName}. Brilliant.`,
+      'Teasing Show Button'
+    );
+    showTimerRef.current = setTimeout(() => {
+      setShowPassword(false);
+    }, 900);
+  };
+
+  // PRD 3.3: Dynamic & Random Movement on "I solemnly swear..." control
+  const triggerEvasiveDodge = (e) => {
+    if (swearVerified) return;
+    if (dodgeCount >= dodgeQuota) return;
+
+    const now = performance.now();
+    if (now - lastDodgeAtRef.current < 160) return;
+    lastDodgeAtRef.current = now;
+
+    if (e && e.type !== 'mouseenter') {
+      e.preventDefault();
+    }
+
+    const container = swearContainerRef.current;
+    const btn = swearBtnRef.current;
+    const containerW = container ? container.clientWidth : 640;
+    const btnW = btn ? btn.offsetWidth : 360;
+    const maxShiftX = Math.max(40, containerW - btnW - 16);
+
+    // Pick a random horizontal jump that actually moves away from current X
+    let nextX = Math.round(Math.random() * maxShiftX);
+    if (Math.abs(nextX - swearTransform.x) < 40) {
+      nextX = swearTransform.x > maxShiftX / 2 ? Math.max(0, swearTransform.x - 140) : Math.min(maxShiftX, swearTransform.x + 140);
+    }
+    const nextY = Math.round(Math.random() * 16 - 8); // -8px to +8px
+    const nextRot = Math.round(Math.random() * 50 - 25); // -25deg to +25deg
+
+    setSwearTransform({ x: nextX, y: nextY, rot: nextRot });
+    setDodgeCount((c) => c + 1);
+    audioEngine.playDodgeChirp();
+
+    const tauntFn = DODGE_TAUNTS[dodgeCount % DODGE_TAUNTS.length];
+    roastUser(tauntFn(firstName), 'Checkbox Evasion');
+  };
+
+  const handleSwearClick = (e) => {
+    if (swearVerified) return;
+    if (dodgeCount < dodgeQuota) {
+      triggerEvasiveDodge(e);
+      return;
+    }
+    // Capture & Snap-Back State
+    setSwearVerified(true);
+    setSwearTransform({ x: 0, y: 0, rot: 0 });
+    audioEngine.playProgressChime(2);
+    roastUser(`Fine, you caught it, ${firstName}. Desperation verified.`, 'Checkbox Captured');
+  };
+
+  // PRD 3.4: 99% Yo-Yo Progress Bar Engine
+  const clearYoYoTimers = () => {
+    yoYoTimersRef.current.forEach((id) => clearTimeout(id));
+    yoYoTimersRef.current = [];
+  };
+
+  const runYoYoCycle = (cycleStartHeartbreaks) => {
+    clearYoYoTimers();
+    const milestones = [
+      { pct: 12, delay: 180, eta: '2m 10s', msg: `Handshaking with Ministry bureaucracy...` },
+      { pct: 42, delay: 420, eta: '1m 05s', msg: `Verifying ${firstName}'s questionable existence...` },
+      { pct: 78, delay: 720, eta: '0m 19s', msg: `Bribing the server hamster with sunflower seeds...` },
+      { pct: 94, delay: 1020, eta: '0m 04s', msg: `Almost there! Preparing portal gate...` },
+      { pct: 99, delay: 1350, eta: '0m 01s', msg: `99% Confirmed! Almost inside, ${firstName}...` },
+    ];
+
+    milestones.forEach((m, idx) => {
+      const id = setTimeout(() => {
+        setIsPanicBar(false);
+        setProgressPct(m.pct);
+        setEtaText(m.eta);
+        setProgressStatus(m.msg);
+        audioEngine.playProgressChime(idx);
+      }, m.delay);
+      yoYoTimersRef.current.push(id);
+    });
+
+    // Heartbreak crash at 2.1s
+    const crashId = setTimeout(() => {
+      const nextHeartbreaks = cycleStartHeartbreaks + 1;
+      setHeartbreaks(nextHeartbreaks);
+
+      if (nextHeartbreaks >= 12) {
+        setLoginPhase('resolved');
+        setProgressPct(100);
+        setIsPanicBar(false);
+        setEtaText('0m 00s');
+        setProgressStatus(`Welcome, ${firstName}. 12 heartbreaks endured.`);
+        audioEngine.playMortarSpark(true);
         return;
       }
-      setter(raw);
-      setLastBetrayal(`${fieldLabel}: Deleted 1 char (we let you keep that one).`);
-      return;
-    }
 
-    // Forward typing betrayal
-    if (raw.length > currentVal.length) {
-      const added = raw.slice(currentVal.length);
-      let betrayalNote = '';
-      const mapped = added
-        .split('')
-        .map((ch) => {
-          let out = LEGACY_MAP[ch] ?? ch;
-          if (out !== ch) {
-            betrayalNote = `'${ch}' → '${out}'`;
-          } else if (/[a-z]/i.test(out) && Math.random() < 0.25) {
-            out = out === out.toUpperCase() ? out.toLowerCase() : out.toUpperCase();
-            betrayalNote = `Case-flipped '${ch}' → '${out}'`;
-          }
-          return out;
-        })
-        .join('');
+      const dropTarget = Math.random() < 0.5 ? 45 : 10;
+      setIsPanicBar(true);
+      setProgressPct(dropTarget);
+      setEtaText('4m 59s');
+      setProgressStatus(`CRITICAL CRASH! Dropped to ${dropTarget}% — Retrying verification...`);
+      audioEngine.playHeartbreakTrombone();
+      roastUser(
+        `99% → ${dropTarget}%! So close, ${firstName}, yet emotionally miles away. (Heartbreak ${nextHeartbreaks}/12)`,
+        '99% Heartbreak Drop'
+      );
 
-      let finalVal = currentVal + mapped;
+      // Start next Yo-Yo climb
+      const nextCycleId = setTimeout(() => {
+        runYoYoCycle(nextHeartbreaks);
+      }, 1100);
+      yoYoTimersRef.current.push(nextCycleId);
+    }, 2200);
 
-      // Occasional extra duplicate/swap annoyance (~15% chance)
-      if (finalVal.length >= 2 && Math.random() < 0.15) {
-        const swapJunk = BONUS_GARBAGE[Math.floor(Math.random() * 4)];
-        finalVal += swapJunk;
-        betrayalNote = `${betrayalNote || 'Key'} + bonus '${swapJunk}'`;
-      }
-
-      if (betrayalNote) {
-        setLastBetrayal(`${fieldLabel}: ${betrayalNote}`);
-        triggerInputWiggle();
-      }
-      setter(finalVal);
-      return;
-    }
-
-    setter(raw);
+    yoYoTimersRef.current.push(crashId);
   };
 
-  const getPromptText = () => {
-    if (mathPhase === 1) return 'Calculate: 7 × 8 + 4';
-    if (mathPhase === 2) return 'What is 144 ÷ 12 + √81?';
-    return 'We changed the question because we felt sorry for you. What is 2 + 2?';
-  };
-
-  const handleMathSubmit = (e) => {
+  const handleLoginSubmit = (e) => {
     e.preventDefault();
+    setFormError('');
+
     if (!fullName.trim()) {
-      setStatusMessage('Please enter your Full Name before attempting arithmetic.');
-      triggerInsult('Missing applicant name');
+      setFormError('Full Name is required. Type something, even if our driver mangles it.');
+      audioEngine.playKeyBetrayalBuzz();
+      roastUser('Trying to log in nameless? Bold.', 'Missing Name');
+      return;
+    }
+    if (!email.includes('@')) {
+      setFormError('Valid Email with an actual "@" symbol is required (try pressing @ 3 times).');
+      audioEngine.playKeyBetrayalBuzz();
+      roastUser(`Where is the "@", ${firstName}? Did you give up after "(at)"?`, 'Missing @');
+      return;
+    }
+    if (!password) {
+      setFormError('Password cannot be empty.');
+      audioEngine.playKeyBetrayalBuzz();
+      roastUser(`Empty password, ${firstName}? Very secure.`, 'Missing Password');
+      return;
+    }
+    if (!swearVerified) {
+      setFormError('You must catch and check the "I solemnly swear..." box first.');
+      audioEngine.playKeyBetrayalBuzz();
+      roastUser(`Catch the checkbox first, ${firstName}!`, 'Uncaptured Swear Box');
       return;
     }
 
-    const numeric = Number(mathInput.trim());
+    setLoginPhase('running');
+    setHeartbreaks(0);
+    setEnduranceSeconds(0);
+    boostClicksRef.current = 0;
+    setBoostClicks(0);
+    runYoYoCycle(0);
+  };
 
-    if (mathPhase === 1) {
-      triggerInsult('Step 1 CAPTCHA Attempt 1', { forcedLineId: 11 });
-      setStatusMessage(
-        numeric === 60
-          ? '60? Bold. Incorrect under Legacy Verification Standards. Question mutated.'
-          : 'Incorrect. Also, we mutated the question out of spite.'
-      );
-      setMathPhase(2);
-      setMathInput('');
-      return;
-    }
+  // Bait Button: ⚡ Boost Hamster Wheel (penalizes 3 times, then breaks through on 4th click)
+  const handleBoostWheel = () => {
+    if (loginPhase !== 'running') return;
+    clearYoYoTimers();
 
-    if (mathPhase === 2) {
-      if (numeric === 21) {
-        setMathSolved(true);
-        setStatusMessage('Mathematics accepted. Now locate the invisible hamster.');
-      } else {
-        triggerInsult('Step 1 CAPTCHA Attempt 2 -> Pity Mode', {
-          forcedLineId: Math.random() < 0.5 ? 101 : 102,
+    boostClicksRef.current += 1;
+    const nextBoostCount = boostClicksRef.current;
+    setBoostClicks(nextBoostCount);
+
+    setIsPanicBar(false);
+    setProgressPct(nextBoostCount >= 4 ? 100 : 99);
+    setEtaText('0m 00s');
+
+    if (nextBoostCount >= 4) {
+      setProgressStatus(`100% OVERDRIVE! The hamster snapped the wheel — moving to Stage 2...`);
+      audioEngine.playMortarSpark(true);
+      roastUser(`Alright ${firstName}, you broke the damn wheel. Moving you to Stage 2!`, 'Wheel Overdrive');
+
+      const advanceId = setTimeout(() => {
+        onComplete({
+          name: fullName.trim() || firstName,
+          email: email.trim(),
+          legacyLayoutUsed: legacyLayout,
         });
-        setStatusMessage('Incorrect. Entering Pity Mode.');
-        setMathPhase(3);
-        setMathInput('');
-      }
+      }, 650);
+      yoYoTimersRef.current.push(advanceId);
       return;
     }
 
-    if (numeric === 4) {
-      setMathSolved(true);
-      setStatusMessage('Congratulations on 2 + 2. One final security check remains.');
-    } else {
-      triggerInsult('Step 1 Pity Mode failure');
-      setStatusMessage('That is somehow not 4. Try counting your fingers.');
-      setMathInput('');
-    }
-  };
+    setProgressStatus(`99% Confirmed! TURBO BOOST ENGAGED...`);
+    audioEngine.playProgressChime(4);
 
-  const toggleCell = (idx) => {
-    setSelectedCells((prev) =>
-      prev.includes(idx) ? prev.filter((c) => c !== idx) : [...prev, idx]
-    );
-  };
+    const penaltyId = setTimeout(() => {
+      setHeartbreaks((prev) => {
+        const next = prev + 1;
+        if (next >= 12) {
+          setLoginPhase('resolved');
+          setProgressPct(100);
+          setIsPanicBar(false);
+          setEtaText('0m 00s');
+          setProgressStatus(`Welcome, ${firstName}. 12 heartbreaks endured.`);
+          audioEngine.playMortarSpark(true);
+          return next;
+        }
+        setIsPanicBar(true);
+        setProgressPct(45);
+        setEtaText('4m 59s');
+        setProgressStatus('Hamster flew off the wheel! Penalty applied.');
+        audioEngine.playHeartbreakTrombone();
+        roastUser(`Hamster flew off the wheel, ${firstName}! Penalty applied.`, 'Boost Wheel Bait');
 
-  const handleGridVerify = () => {
-    if (selectedCells.length === 0) {
-      triggerInsult('Empty invisible hamster selection');
-      setStatusMessage('You selected zero squares. Even invisible hamsters occupy space.');
-      setGridFailures((f) => f + 1);
-      return;
-    }
+        const resumeId = setTimeout(() => runYoYoCycle(next), 1100);
+        yoYoTimersRef.current.push(resumeId);
+        return next;
+      });
+    }, 650);
 
-    if (gridFailures < 2) {
-      triggerInsult('Invisible hamster miss');
-      setGridFailures((f) => f + 1);
-      setSelectedCells([]);
-      setStatusMessage(
-        gridFailures === 0
-          ? 'No invisible hamster detected in those squares. Look harder.'
-          : 'Still wrong. The hamster is moving faster than your cursor.'
-      );
-      return;
-    }
-
-    onComplete({
-      name: fullName.trim(),
-      email: email.trim(),
-      legacyLayoutUsed: legacyLayout,
-    });
+    yoYoTimersRef.current.push(penaltyId);
   };
 
   return (
-    <div className="relative max-w-2xl mx-auto rainbow-card-bg border-4 border-fuchsia-600 rounded-2xl rainbow-border-glow p-5 sm:p-7">
-      {/* Visible Step 1 Floating Sarcasm Phrases (never block clicks) */}
-      <div className="pointer-events-none flex flex-wrap items-center justify-between gap-2 py-1.5 mb-3 select-none">
-        <span className="px-2.5 py-1 rounded-full bg-yellow-300 border-2 border-black font-comic-chaos text-[11px] font-black text-red-700 shadow-[2px_2px_0_#000] animate-float-phrase">
-          ⌨️ BACKSPACE IS A LIE
-        </span>
-        <span
-          className="px-2.5 py-1 rounded-full bg-cyan-300 border-2 border-black font-mono text-[11px] font-black text-black shadow-[2px_2px_0_#000] animate-float-phrase"
-          style={{ animationDelay: '-1.4s' }}
-        >
-          🤖 TRY NOT TO CRY WHILE TYPING
-        </span>
-        <span
-          className="px-2.5 py-1 rounded-full bg-lime-300 border-2 border-black font-comic-chaos text-[11px] font-black text-indigo-900 shadow-[2px_2px_0_#000] animate-float-phrase"
-          style={{ animationDelay: '-2.8s' }}
-        >
-          🐹 WE ALREADY JUDGED YOUR SPELLING
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b-4 border-dashed border-black">
-        <div>
-          <span className="inline-block px-2 py-0.5 rounded bg-black text-lime-300 text-[11px] font-mono font-bold tracking-widest">
-            STAGE 01 / 05
+    <div className="max-w-[780px] mx-auto space-y-4">
+      {/* 3.1 Live Sarcastic Supervisor Banner directly above login card */}
+      <div
+        key={shakeTick}
+        className={`w-full bg-black text-[#ffe600] border-4 border-black rounded-xl px-4 py-3 shadow-[6px_6px_0px_#ff4fd8] ${
+          shakeTick > 0 ? 'animate-rage-shake' : ''
+        }`}
+      >
+        <div className="flex items-start gap-2.5">
+          <span className="font-jetbrains-mono text-[11px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#ff4fd8] text-black shrink-0 mt-0.5">
+            SUPERVISOR
           </span>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-indigo-800 mt-1 drop-shadow-[1px_1px_0_#fff]">
-            APPLICANT IDENTITY &amp; HOSTILE KEYBOARD TEST
-          </h1>
-        </div>
-        <span className="px-3 py-1 rounded-full bg-fuchsia-600 border-2 border-black text-yellow-200 font-comic-chaos text-xs font-bold animate-badge-wiggle shadow-[2px_2px_0_#000]">
-          100% Unreliable Keystrokes!
-        </span>
-      </div>
-
-      <div className="mt-4 p-3 rounded-xl bg-white/95 border-2 border-black text-xs sm:text-sm text-neutral-900 leading-relaxed shadow-[3px_3px_0_#000]">
-        Please enter your <strong>Legal Full Name</strong> and <strong>Email Address</strong> below. To enhance
-        security, our Hamster Keyboard Driver automatically scrambles select letters (e.g.,{' '}
-        <code className="px-1 py-0.5 rounded bg-amber-200 border border-amber-500 font-mono">k → g</code>,{' '}
-        <code className="px-1 py-0.5 rounded bg-amber-200 border border-amber-500 font-mono">a → e</code>), randomly
-        flips capitalization, and <strong>Backspace</strong> occasionally appends random bonus garbage letters.
-      </div>
-
-      {/* Hostile Name + Email Dual Boxes */}
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div
-          className={`p-4 rounded-xl bg-violet-200/95 border-4 border-indigo-700 shadow-[4px_4px_0_#000] transition-transform ${
-            inputWiggle ? 'animate-micro-shake' : ''
-          }`}
-        >
-          <label
-            htmlFor="applicant-name"
-            className="block text-xs font-black uppercase tracking-wide text-black mb-2"
-          >
-            FULL NAME (TRY TYPING YOUR NAME):
-          </label>
-          <input
-            id="applicant-name"
-            type="text"
-            value={fullName}
-            onChange={(e) =>
-              handleHostileTextChange(e.target.value, fullName, setFullName, 'Name')
-            }
-            placeholder="Type here and watch your identity mutate"
-            autoComplete="off"
-            className="w-full px-3 py-2.5 text-sm font-bold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-4 focus:ring-fuchsia-500"
-          />
-          <p className="text-[11px] font-mono font-bold text-indigo-950 mt-2 break-words">
-            Last Key Betrayed: <span className="text-red-700">{lastBetrayal}</span>
-          </p>
-        </div>
-
-        <div className="p-4 rounded-xl bg-emerald-200/95 border-4 border-red-500 shadow-[4px_4px_0_#000]">
-          <label
-            htmlFor="applicant-email"
-            className="block text-xs font-comic-chaos font-bold uppercase tracking-wide text-black mb-2"
-          >
-            EMAIL ADDRESS (GOOD LUCK WITH &apos;@&apos;):
-          </label>
-          <input
-            id="applicant-email"
-            type="text"
-            value={email}
-            onChange={(e) =>
-              handleHostileTextChange(e.target.value, email, setEmail, 'Email')
-            }
-            placeholder="hamster@disappointment.org"
-            autoComplete="off"
-            className="w-full px-3 py-2.5 text-sm font-bold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-4 focus:ring-yellow-400"
-          />
-          <p className="text-[11px] font-mono text-emerald-950 mt-2">
-            {legacyLayout
-              ? 'Keyboard Trust Level: 0% (Hostile Driver Active)'
-              : 'Legacy driver disabled. Briefly functional.'}
+          <p className="font-space-grotesk font-bold text-sm sm:text-base leading-snug">
+            “{supervisorRoast}”
           </p>
         </div>
       </div>
 
-      {/* Arithmetic / Invisible Hamster Challenge */}
-      <div className="mt-4">
-        {!mathSolved ? (
-          <form
-            onSubmit={handleMathSubmit}
-            className="p-4 rounded-xl bg-yellow-100/95 border-4 border-black space-y-3 shadow-[4px_4px_0_#000]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-mono font-black uppercase tracking-wider text-fuchsia-700">
-                Arithmetic Torture Challenge
-              </span>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-black text-yellow-300">
-                Attempt #{mathPhase}
-              </span>
-            </div>
+      {/* 2.3 Symmetric Main Container */}
+      <div className="prd-login-card rounded-2xl p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-4 border-black">
+          <div>
+            <span className="font-jetbrains-mono text-[11px] font-extrabold uppercase tracking-widest bg-black text-[#2ee56b] px-2 py-0.5 rounded">
+              STAGE 01 / 05 — HOSTILE AUTHENTICATION
+            </span>
+            <h1 className="font-space-grotesk text-2xl sm:text-3xl font-extrabold text-black mt-1.5">
+              CITIZEN LOGIN PORTAL
+            </h1>
+          </div>
+          <span className="font-jetbrains-mono text-xs font-bold bg-[#ffe600] text-black px-3 py-1 rounded border-2 border-black shadow-[3px_3px_0_#000]">
+            Keyboard Trust Level: {legacyLayout ? `${trustLevel}%` : '100%'}
+          </span>
+        </div>
 
-            <p className="text-base font-extrabold text-black">{getPromptText()}</p>
-
+        <form onSubmit={handleLoginSubmit} className="mt-5 space-y-5">
+          {/* A. Full Name / Username Field */}
+          <div className="bg-white/90 border-[3px] border-black rounded-xl p-4 shadow-[4px_4px_0_#000]">
+            <label
+              htmlFor="prd-fullname"
+              className="block font-space-grotesk text-xs font-extrabold uppercase tracking-wider text-black mb-1.5"
+            >
+              Full Name / Username
+            </label>
             <div className="flex gap-2">
               <input
+                id="prd-fullname"
                 type="text"
-                inputMode="numeric"
-                value={mathInput}
-                onChange={(e) => setMathInput(e.target.value)}
-                placeholder="Enter numeric result"
-                className="flex-1 px-3 py-2 text-sm font-bold bg-white border-2 border-black rounded-md focus:outline-none focus:ring-2 focus:ring-fuchsia-600"
+                value={fullName}
+                onKeyDown={handleNameKeyDown}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Enter your legal name (e.g. Suman)"
+                autoComplete="off"
+                className="flex-1 px-3 py-2.5 font-jetbrains-mono text-sm font-semibold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
               />
               <button
-                type="submit"
-                className="px-4 py-2 text-sm font-black bg-black text-lime-300 rounded-md hover:bg-neutral-800 border-2 border-black transition-colors"
+                type="button"
+                onClick={handleDecoyFix}
+                className="px-4 py-2 font-space-grotesk text-xs font-extrabold uppercase bg-[#ffe600] hover:bg-yellow-300 text-black border-2 border-black rounded-lg shadow-[2px_2px_0_#000] active:translate-y-0.5 cursor-pointer"
               >
-                Verify
+                Fix
               </button>
             </div>
-          </form>
-        ) : (
-          <div className="p-4 rounded-xl bg-cyan-100/95 border-4 border-black space-y-3 shadow-[4px_4px_0_#000]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-black uppercase tracking-wider text-indigo-800">
-                Visual Security Grid
-              </span>
-              <span className="text-[11px] font-mono font-bold text-black">
-                {gridFailures >= 2 ? 'Sensitivity: Relaxed' : 'Precision Required'}
-              </span>
-            </div>
-
-            <p className="text-sm font-extrabold text-black">
-              Select all squares containing an invisible hamster
+            <p className="font-jetbrains-mono text-[11px] text-neutral-700 mt-1.5">
+              Hostile Keyboard Driver™: {legacyLayout ? 'Active (letter swaps & Backspace sabotage)' : 'Bypassed'}
             </p>
+          </div>
 
-            <div className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto py-2">
-              {Array.from({ length: 9 }).map((_, idx) => {
-                const isSelected = selectedCells.includes(idx);
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => toggleCell(idx)}
-                    aria-label={`Grid square ${idx + 1}`}
-                    className={`h-16 bg-white rounded border-2 transition-all ${
-                      isSelected
-                        ? 'border-fuchsia-600 ring-4 ring-yellow-300 bg-yellow-100'
-                        : 'border-black hover:bg-lime-100'
-                    }`}
-                  />
-                );
-              })}
+          {/* B. Email Address Field */}
+          <div className="bg-white/90 border-[3px] border-black rounded-xl p-4 shadow-[4px_4px_0_#000]">
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="prd-email"
+                className="block font-space-grotesk text-xs font-extrabold uppercase tracking-wider text-black"
+              >
+                Email Address
+              </label>
+              <span className="font-jetbrains-mono text-[11px] font-bold text-red-600">
+                Keyboard Trust Level: {legacyLayout ? `${trustLevel}%` : '99%'}
+              </span>
+            </div>
+            <input
+              id="prd-email"
+              type="text"
+              value={email}
+              onKeyDown={handleEmailKeyDown}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="suman@ministry.gov"
+              autoComplete="off"
+              className="w-full px-3 py-2.5 font-jetbrains-mono text-sm font-semibold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
+            />
+            <p className="font-jetbrains-mono text-[11px] text-neutral-700 mt-1.5">
+              @ Gatekeeper status: {atAttempts >= 2 || !legacyLayout ? 'Unlocked (@ permitted)' : `Guarded (attempts: ${atAttempts}/2)`}
+            </p>
+          </div>
+
+          {/* C. Password Field */}
+          <div className="bg-white/90 border-[3px] border-black rounded-xl p-4 shadow-[4px_4px_0_#000]">
+            <label
+              htmlFor="prd-password"
+              className="block font-space-grotesk text-xs font-extrabold uppercase tracking-wider text-black mb-1.5"
+            >
+              Password
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="prd-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••••••"
+                autoComplete="off"
+                className="flex-1 px-3 py-2.5 font-jetbrains-mono text-sm font-semibold bg-white border-2 border-black rounded-lg focus:outline-none focus:ring-2 focus:ring-black"
+              />
+              <button
+                type="button"
+                onClick={handleTeasingShow}
+                className="px-4 py-2 font-space-grotesk text-xs font-extrabold uppercase bg-[#18d2ff] hover:bg-cyan-300 text-black border-2 border-black rounded-lg shadow-[2px_2px_0_#000] active:translate-y-0.5 cursor-pointer"
+              >
+                Show
+              </button>
+            </div>
+            <div className="mt-2 space-y-1 font-jetbrains-mono text-[11px]">
+              <p className="font-bold text-indigo-900">{activePasswordRule}</p>
+              <p className="font-bold text-red-600">{getStrengthInsult()}</p>
+            </div>
+          </div>
+
+          {/* 3.3 Evasive "I solemnly swear..." Control (no warning header!) */}
+          <div
+            ref={swearContainerRef}
+            className="relative w-full py-3 min-h-[72px] flex items-center"
+          >
+            <button
+              ref={swearBtnRef}
+              type="button"
+              onMouseEnter={triggerEvasiveDodge}
+              onPointerDown={(e) => {
+                if (!swearVerified && dodgeCount < dodgeQuota) {
+                  triggerEvasiveDodge(e);
+                }
+              }}
+              onClick={handleSwearClick}
+              style={{
+                transform: `translate(${swearTransform.x}px, ${swearTransform.y}px) rotate(${swearTransform.rot}deg)`,
+                transition: 'transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+              }}
+              className={`inline-flex items-center gap-3 px-4 py-3 rounded-xl border-[3px] border-black font-space-grotesk text-xs sm:text-sm font-bold shadow-[4px_4px_0_#000] select-none cursor-pointer ${
+                swearVerified
+                  ? 'bg-[#2ee56b] text-black'
+                  : 'bg-white hover:bg-[#ffe600] text-black'
+              }`}
+            >
+              <span
+                className={`w-5 h-5 rounded border-2 border-black flex items-center justify-center font-mono text-xs font-black shrink-0 ${
+                  swearVerified ? 'bg-black text-[#2ee56b]' : 'bg-white text-transparent'
+                }`}
+              >
+                ✓
+              </span>
+              <span>I solemnly swear I am not a bot, just deeply desperate to login.</span>
+            </button>
+          </div>
+
+          {formError && (
+            <div className="font-jetbrains-mono text-xs font-bold bg-[#ff3b3b] text-white border-2 border-black rounded-lg px-3 py-2 shadow-[3px_3px_0_#000]">
+              {formError}
+            </div>
+          )}
+
+          {/* Primary Login Action */}
+          {loginPhase === 'idle' && (
+            <button
+              type="submit"
+              className="w-full py-3.5 font-space-grotesk text-base font-extrabold uppercase tracking-wider bg-black hover:bg-neutral-800 text-[#ffe600] border-[3px] border-black rounded-xl shadow-[5px_5px_0_#18d2ff] active:translate-y-0.5 transition-all cursor-pointer"
+            >
+              LOGIN TO PORTAL →
+            </button>
+          )}
+        </form>
+
+        {/* 3.4 The Infuriating 99% Yo-Yo Login Progress Bar */}
+        {loginPhase === 'running' && (
+          <div className="mt-5 bg-white border-[3px] border-black rounded-xl p-4 shadow-[5px_5px_0_#000] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-jetbrains-mono text-xs font-bold">
+              <span>{progressStatus || 'Initializing Portal Session...'}</span>
+              <span className="bg-black text-[#ffe600] px-2 py-0.5 rounded">
+                ETA: {etaText}
+              </span>
             </div>
 
+            <div className="w-full h-7 bg-neutral-200 border-2 border-black rounded-lg overflow-hidden relative">
+              <div
+                className={`h-full transition-all duration-200 ${
+                  isPanicBar ? 'panic-stripes' : 'bg-[#2ee56b]'
+                }`}
+                style={{ width: `${progressPct}%` }}
+              />
+              <span className="absolute inset-0 flex items-center justify-center font-jetbrains-mono text-xs font-black text-black">
+                {progressPct}%
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="font-jetbrains-mono text-[11px] font-bold text-neutral-700">
+                Heartbreaks: {heartbreaks}/12 • Endurance: {enduranceSeconds}s/120s • Boosts: {boostClicks}/4
+              </span>
+              <button
+                type="button"
+                onClick={handleBoostWheel}
+                className="px-3 py-1.5 font-space-grotesk text-xs font-extrabold bg-[#ffe600] hover:bg-yellow-300 text-black border-2 border-black rounded-lg shadow-[2px_2px_0_#000] cursor-pointer"
+              >
+                ⚡ Boost Hamster Wheel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Completion Modal Inline (PRD 3.4 & 4 — no alert/confirm) */}
+        {loginPhase === 'resolved' && (
+          <div className="mt-5 bg-[#2ee56b] border-[4px] border-black rounded-xl p-5 shadow-[6px_6px_0_#000] space-y-3">
+            <div className="font-jetbrains-mono text-xs font-extrabold uppercase tracking-widest bg-black text-[#2ee56b] inline-block px-2 py-0.5 rounded">
+              Authentication Survived
+            </div>
+            <h2 className="font-space-grotesk text-xl sm:text-2xl font-extrabold text-black">
+              Welcome, {firstName}. You Have Zero Life.
+            </h2>
+            <p className="font-jetbrains-mono text-xs text-black">
+              You endured {heartbreaks} progress heartbreaks in {enduranceSeconds}s. Your prize is Stage 2.
+            </p>
             <button
               type="button"
-              onClick={handleGridVerify}
-              className="w-full py-2 text-sm font-black bg-black text-yellow-300 rounded-md hover:bg-neutral-800 transition-colors"
+              onClick={() =>
+                onComplete({
+                  name: fullName.trim() || firstName,
+                  email: email.trim(),
+                  legacyLayoutUsed: legacyLayout,
+                })
+              }
+              className="w-full py-3 font-space-grotesk text-sm font-extrabold uppercase bg-black text-[#ffe600] hover:bg-neutral-800 rounded-lg border-2 border-black cursor-pointer"
             >
-              Confirm Visual Scan &amp; Continue →
+              Proceed to Stage 2: Solar System DOB →
             </button>
           </div>
         )}
-      </div>
 
-      {/* TEMP DEV BYPASS — remove after completion */}
-      <div className="mt-3 flex justify-end">
-        <button
-          type="button"
-          onClick={() =>
-            onComplete({
-              name: fullName.trim() || 'Temp Dev Applicant',
-              email: email.trim(),
-              legacyLayoutUsed: legacyLayout,
-            })
-          }
-          className="px-3 py-1.5 text-xs font-mono font-bold border-2 border-dashed border-black bg-yellow-300 hover:bg-yellow-200 text-black rounded shadow-[2px_2px_0_#000] transition-colors"
-        >
-          Temp Bypass Step 1 (Skip Math &amp; Squares) →
-        </button>
-      </div>
+        {/* Required Footer Controls: Legacy Toggle + Temp Bypass to Steps 2-5 */}
+        <div className="mt-6 pt-3 border-t-2 border-black/30 flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setLegacyLayout((v) => !v)}
+            className="font-jetbrains-mono text-[11px] font-bold text-black underline decoration-dotted hover:text-indigo-900 cursor-pointer"
+          >
+            {legacyLayout ? 'Disable Legacy Layout' : 'Enable Legacy Layout'}
+          </button>
 
-      {statusMessage && (
-        <p className="mt-3 text-xs font-mono font-bold text-white bg-red-600 border-2 border-black rounded px-3 py-2 shadow-[3px_3px_0_#000]">
-          {statusMessage}
-        </p>
-      )}
-
-      {/* Hidden-in-plain-sight Legacy Layout Toggle */}
-      <div className="mt-5 pt-3 border-t-2 border-black/30 flex items-center justify-between text-[11px] font-bold text-black">
-        <span>HAMSTER Identity Gateway</span>
-        <button
-          type="button"
-          onClick={() => setLegacyLayout((v) => !v)}
-          className="hover:text-fuchsia-800 underline decoration-dotted"
-        >
-          {legacyLayout ? 'Disable Legacy Layout' : 'Enable Legacy Layout'}
-        </button>
+          {/* TEMP DEV BYPASS — keeps navigation to Steps 2-5 accessible */}
+          <button
+            type="button"
+            onClick={() =>
+              onComplete({
+                name: fullName.trim() || 'Suman',
+                email: email.trim() || 'suman@ministry.gov',
+                legacyLayoutUsed: legacyLayout,
+              })
+            }
+            className="px-3 py-1.5 font-jetbrains-mono text-xs font-bold border-2 border-dashed border-black bg-[#ffe600] hover:bg-yellow-300 text-black rounded shadow-[2px_2px_0_#000] cursor-pointer"
+          >
+            Temp Bypass Step 1 (Go to Step 2) →
+          </button>
+        </div>
       </div>
     </div>
   );
