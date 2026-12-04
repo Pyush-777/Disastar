@@ -180,6 +180,34 @@ class HamsterAudioEngine {
     osc.start(now);
     osc.stop(now + 0.19);
   }
+
+  /**
+   * Irritating dual-tone notification alert played when the user tries
+   * to decrease a locked rating or clicks sarcastic footer traps.
+   */
+  playIrritatingNotification() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [880, 1174.66, 622.25, 932.33];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.065;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i % 2 === 0 ? 'square' : 'sawtooth';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.linearRampToValueAtTime(freq * 0.92, t + 0.055);
+
+      gain.gain.setValueAtTime(0.065, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.062);
+    });
+  }
 }
 
 export const audioEngine = new HamsterAudioEngine();
