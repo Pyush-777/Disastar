@@ -2,7 +2,7 @@
 
 **Hindustan Administration Ministry for Systematic Torture & Emotional Regret**
 
-A deceptively clean, hostile account registration and citizen verification portal inspired by `r/badUIbattles`. Every standard input control has been replaced with an over-engineered, physically hostile, or psychologically exhausting interaction—backed by a **6-Level Escalating Sarcastic Insult Engine (120 canonical lines)** and a **zero-dependency Web Audio API synthesizer**.
+A deceptively clean, hostile account registration and citizen verification portal. Every standard input control has been replaced with an over-engineered, physically hostile, or psychologically exhausting interaction—backed by a **6-Level Escalating Sarcastic Insult Engine (120 canonical lines)** and a **zero-dependency Web Audio API synthesizer**.
 
 > **Demo Video:** [Watch the Project Demo on Google Drive](https://drive.google.com/file/d/1Pz8klR-TyAAVrMCjok-u5n7psn4HNM0R/view?usp=sharing)
 
